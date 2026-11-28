@@ -26,16 +26,17 @@ COLOR_INIT = bo=""; g=""; bl=""; d=""; r=""; \
 
 # ─── HELP ─────────────────────────────────────────────────
 # `make help` lists only targets whose description starts with @user, without
-# the variable block; `make help-all` lists every target and variable. The
-# marker lives in the description itself, so there is no separate shortcut
-# list to keep in sync.
+# the variable block, grouped under the section headings below; `make help-all`
+# lists every target and variable. The marker lives in the description itself,
+# so there is no separate shortcut list to keep in sync. A user target in a
+# section missing from `label` still appears, under the raw section name.
 help help-all: ## Show the short user list (help) or every target (help-all)
 	@$(COLOR_INIT) \
 	mode=all; [ "$@" = "help" ] && mode=user; \
 	printf "%sChaharSooq%s%s — Persian-first admin panel (Next.js + FastAPI)%s\n\n" "$$bo" "$$r" "$$d" "$$r"; \
 	printf "Usage:  make %s[VARIABLE=value]%s %s<TARGET>%s\n\n" "$$bl" "$$r" "$$bl" "$$r"; \
 	printf "%sCommands:%s\n" "$$g" "$$r"; \
-	awk -v g="$$g" -v bl="$$bl" -v r="$$r" -v mode="$$mode" '/^# ─── / { sec=$$0; sub(/^# ─── /, "", sec); sub(/ ─*$$/, "", sec); cur=sec; next } /^[a-z][a-z0-9_.-]*:[^=]*##/ { name=$$1; sub(/:.*/, "", name); desc=$$0; sub(/^[^#]*##[[:space:]]*/, "", desc); user=(desc ~ /^@user[[:space:]]+/); sub(/^@user[[:space:]]+/, "", desc); if (mode == "user" && !user) next; if (mode == "user") cur="USER SHORTCUTS"; if (cur != "" && cur != last) { printf "  %s%s:%s\n", g, cur, r; last=cur } printf "    %s%-22s%s %s\n", bl, name, r, desc }' $(MAKEFILE_LIST); \
+	awk -v g="$$g" -v bl="$$bl" -v r="$$r" -v mode="$$mode" 'function label(sec) { if (mode != "user") return sec; if (sec == "INSTALL / SETUP") return "SETUP"; if (sec == "DEV / RUN") return "DEVELOPMENT"; if (sec == "DATABASE: DEV") return "DATABASE"; if (sec == "DOCTOR") return "DIAGNOSTICS"; if (sec == "QUALITY / CHECKS") return "QUALITY"; return sec } /^# ─── / { sec=$$0; sub(/^# ─── /, "", sec); sub(/ ─*$$/, "", sec); cur=label(sec); next } /^[a-z][a-z0-9_.-]*:[^=]*##/ { name=$$1; sub(/:.*/, "", name); desc=$$0; sub(/^[^#]*##[[:space:]]*/, "", desc); user=(desc ~ /^@user[[:space:]]+/); sub(/^@user[[:space:]]+/, "", desc); if (mode == "user" && !user) next; if (cur != "" && cur != last) { printf "  %s%s:%s\n", g, cur, r; last=cur } printf "    %s%-22s%s %s\n", bl, name, r, desc }' $(MAKEFILE_LIST); \
 	if [ "$$mode" = "user" ]; then printf "\n  Run %smake help-all%s to see every target.\n" "$$bl" "$$r"; \
 	else \
 		printf "\n%sOptions:%s\n" "$$g" "$$r"; \
@@ -77,12 +78,22 @@ install: ## @user Install frontend and backend dependencies and git hooks
 	pnpm exec lefthook install
 
 # Caches are always regenerable and gitignored: removing them never loses source.
-clean-cache: ## Remove regenerable tool caches (turbo, ruff, pytest, __pycache__)
-	rm -rf .turbo apps/web/.turbo .ruff_cache backend/api/.ruff_cache .pytest_cache backend/api/.pytest_cache
-	find backend deploy -type d -name __pycache__ -prune -exec rm -rf {} +
+# The project-local uv cache comes from an explicit UV_CACHE_DIR or --cache-dir;
+# the shared ~/.cache/uv is left alone because every project on the machine uses it.
+clean-cache: ## Remove regenerable tool caches (turbo, ruff, pytest, mypy, uv, __pycache__)
+	rm -rf .turbo apps/web/.turbo packages/ui/.turbo \
+		.ruff_cache backend/api/.ruff_cache \
+		.pytest_cache backend/api/.pytest_cache \
+		.mypy_cache backend/api/.mypy_cache \
+		.pyright backend/api/.pyright \
+		.uv-cache backend/api/.uv-cache
+	find . \( -name node_modules -o -name .venv -o -name .git \) -prune -o \
+		-type d -name __pycache__ -prune -exec rm -rf {} +
 
-clean-build: ## Remove build output and test artifacts (.next, playwright)
-	rm -rf apps/web/.next apps/web/test-results apps/web/playwright-report
+clean-build: ## Remove build output and test artifacts (.next, playwright, coverage)
+	rm -rf apps/web/.next apps/web/test-results apps/web/playwright-report apps/web/blob-report
+	rm -rf coverage backend/api/coverage htmlcov backend/api/htmlcov
+	rm -f .coverage .coverage.* backend/api/.coverage backend/api/.coverage.*
 
 clean: clean-cache clean-build ## @user Remove regenerable caches and build output
 
@@ -107,8 +118,8 @@ dev-all: db-migrate ## Start backend + frontend together (stops both if either e
 db-up: ## @user Start dev postgres (own container, port 5433)
 	$(COMPOSE)up -d postgres
 
-db-down: ## @user Stop dev postgres (data volume kept)
-	$(COMPOSE)stop postgres
+db-down: ## @user Remove the dev postgres container (data volume kept)
+	$(COMPOSE)down postgres
 
 db-wait: ## Wait up to 20s for dev postgres to accept connections (no DB needed otherwise)
 	@for i in $$(seq 1 20); do \
@@ -365,8 +376,8 @@ docker-logs: ## Follow Docker Compose logs
 # ─── LOCAL COMPOSE SHORTCUTS ──────────────────────────────
 # User-facing names for the compose.local.yml stack. Behavior stays in
 # docker-up/docker-down so there is only one place that invokes Compose.
-local-up: docker-up ## @user Start local compose stack (postgres + api + web)
-local-down: docker-down ## @user Stop local compose stack (data kept)
+local-up: docker-up ## Start local compose stack (postgres + api + web)
+local-down: docker-down ## Stop local compose stack (data kept)
 
 # ─── DOCKER: PRODUCTION (single slot) ─────────────────────
 # Structural validation does not read secret files, so it works on a machine
@@ -505,14 +516,14 @@ awk -v d="$$d" -v g="$$g" -v bl="$$bl" -v bo="$$bo" -v r="$$r" '\
 }'
 endef
 
-prod-deploy: ## @user Deploy the newest GitHub Release on the server [VERSION=…] [SSH_HOST=…]
+prod-deploy: ## Deploy the newest GitHub Release on the server [VERSION=…] [SSH_HOST=…]
 	@$(COLOR_INIT) \
 	set -o pipefail; \
 	$(PROD_DEPLOY_CMD) 2>&1 | $(COLORIZE_DEPLOY)
 
 # Install/start/stop the outbound-only release-polling agent on the host (ADR 033).
 # The timer calls deploy.sh; it never runs a CI workflow on the host.
-prod-watch-install: ## @user Install and enable the 5-minute auto-deploy timer on the server
+prod-watch-install: ## Install and enable the 5-minute auto-deploy timer on the server
 	@sed 's|/opt/charsooq|$(CURDIR)|g' deploy/systemd/charsooq-release-watch.service > /tmp/charsooq-release-watch.service
 	@cp deploy/systemd/charsooq-release-watch.timer /tmp/charsooq-release-watch.timer
 	sudo install -m 0644 /tmp/charsooq-release-watch.service /etc/systemd/system/
@@ -521,17 +532,17 @@ prod-watch-install: ## @user Install and enable the 5-minute auto-deploy timer o
 	sudo systemctl enable --now charsooq-release-watch.timer
 	@echo "auto-deploy timer enabled from $(CURDIR); check: make prod-watch-status"
 
-prod-watch-status: ## @user Show auto-deploy timer status and recent agent log
+prod-watch-status: ## Show auto-deploy timer status and recent agent log
 	sudo systemctl status charsooq-release-watch.timer --no-pager || true
 	sudo journalctl -u charsooq-release-watch.service -n 30 --no-pager
 
-prod-watch-stop: ## @user Disable the auto-deploy timer (keeps manual prod-deploy working)
+prod-watch-stop: ## Disable the auto-deploy timer (keeps manual prod-deploy working)
 	sudo systemctl disable --now charsooq-release-watch.timer
 	@echo "auto-deploy timer disabled; manual make prod-deploy still works"
 
 # Local preview of the deploy transcript. Step names mirror deploy.sh; every
 # value below is invented, and this recipe runs no deploy, Docker or SSH command.
-prod-deploy-simulate: ## @user Preview prod-deploy output locally (SIMULATION, no server changes)
+prod-deploy-simulate: ## Preview prod-deploy output locally (SIMULATION, no server changes)
 	@$(COLOR_INIT) \
 	printf '%s[deploy] ── SIMULATION ─────────────────────────────────────────%s\n' "$$bo" "$$r"; \
 	printf '%s[deploy] Fake preview of make prod-deploy; no server, images or database are touched.%s\n' "$$d" "$$r"; \
@@ -601,7 +612,7 @@ prod-ps: ## Show production service status
 
 # Compose needs the same deployment values the deploy script sources before
 # running, so read the host env file in both the local and SSH variants.
-prod-logs: ## @user Follow production logs [SSH_HOST=...]
+prod-logs: ## Follow production logs [SSH_HOST=...]
 ifeq ($(strip $(SSH_HOST)),)
 	@test -f "$(PROD_ENV_FILE)" || { echo "missing $(PROD_ENV_FILE)" >&2; exit 1; }; \
 		set -a && . "$(PROD_ENV_FILE)" && set +a && $(COMPOSE_PROD) logs -f

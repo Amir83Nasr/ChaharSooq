@@ -27,6 +27,12 @@ concurrency:
 permissions:
   contents: read
 
+# Toolchain versions are pinned here. Keep them in sync with the
+# `engines` field in package.json and `requires-python` in pyproject.toml.
+env:
+  NODE_VERSION: "22"
+  PYTHON_VERSION: "3.12"
+
 jobs:
   frontend:
     runs-on: ubuntu-latest
@@ -41,7 +47,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: .node-version
+          node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
@@ -74,15 +80,15 @@ jobs:
           ref: ${{ inputs.ref }}
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version-file: .python-version
+          python-version: ${{ env.PYTHON_VERSION }}
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
-      - run: uv sync --locked --project backend/api
-      - run: uv run --project backend/api ruff check .
-      - run: uv run --project backend/api ruff format --check .
-      - run: uv run --project backend/api pyright
-      - run: cd backend/api && uv run pytest -q
+      - run: uv sync --locked --project apps/api
+      - run: uv run --project apps/api ruff check .
+      - run: uv run --project apps/api ruff format --check .
+      - run: uv run --project apps/api pyright
+      - run: cd apps/api && uv run pytest -q
       - name: Check OpenAPI snapshot is fresh
-        run: uv run --project backend/api python backend/api/scripts/check_openapi_fresh.py
+        run: uv run --project apps/api python apps/api/scripts/check_openapi_fresh.py
 
   migrations:
     runs-on: ubuntu-latest
@@ -110,29 +116,29 @@ jobs:
           ref: ${{ inputs.ref }}
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version-file: .python-version
+          python-version: ${{ env.PYTHON_VERSION }}
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
           # Backend and migrations run in parallel with the same cache key.
           # Save from one job to avoid cache reservation races.
           save-cache: false
-      - run: uv sync --locked --project backend/api
+      - run: uv sync --locked --project apps/api
       # Fresh database straight to head, twice: upgrades must be idempotent.
-      - run: cd backend/api && uv run alembic upgrade head
-      - run: cd backend/api && uv run alembic upgrade head
+      - run: cd apps/api && uv run alembic upgrade head
+      - run: cd apps/api && uv run alembic upgrade head
       # Exactly one head — a second head means an unmerged migration branch.
       - name: Assert single head
         run: |
-          cd backend/api
+          cd apps/api
           heads="$(uv run alembic heads)"
           echo "$heads"
           [ "$(printf '%s' "$heads" | grep -c .)" -eq 1 ]
       # Models and migrations must agree; drift fails the build here, not prod.
       - name: Model/migration drift check
-        run: cd backend/api && uv run alembic check
+        run: cd apps/api && uv run alembic check
       # Full downgrade/upgrade round-trip: every migration must roll back too.
       - name: Downgrade/upgrade round-trip
-        run: cd backend/api && uv run alembic downgrade base && uv run alembic upgrade head
+        run: cd apps/api && uv run alembic downgrade base && uv run alembic upgrade head
 
   build:
     runs-on: ubuntu-latest
@@ -147,7 +153,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: .node-version
+          node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter web build

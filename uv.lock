@@ -224,7 +224,7 @@ source = { virtual = "." }
 [[package]]
 name = "charsooq-api"
 version = "0.1.0"
-source = { virtual = "backend/api" }
+source = { virtual = "apps/api" }
 dependencies = [
     { name = "alembic" },
     { name = "argon2-cffi" },

@@ -21,13 +21,15 @@ Makefile
 **/coverage
 **/playwright-report
 **/test-results
+# Tests are never copied into an image; keep them out of the build context too.
+apps/api/tests
+apps/web/e2e
 **/*.log
 **/*.tsbuildinfo
-Dockerfile*
-compose.local.yml
-compose.production.yml
+**/Dockerfile*
+compose*.yml
 # Reverse-proxy configuration is runtime material for the host, not image input.
-deploy
+infra/deploy
 # Defense in depth: TLS material must never enter an image even if someone puts
 # it in the build context. Certificates and keys live outside the repository.
 **/*.pem

@@ -68,6 +68,8 @@ venv/
 Thumbs.db
 .idea/
 .vscode/*
+# Local Claude Code settings (permission allowlists, machine-specific state).
+.claude/settings.local.json
 TODO.md
 
 # ─── BACKEND DEPLOY CLUTTER ───────────────────────────────

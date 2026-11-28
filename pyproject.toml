@@ -6,7 +6,7 @@ requires-python = ">=3.12"
 dependencies = []
 
 [tool.uv.workspace]
-members = ["backend/api"]
+members = ["apps/api"]
 
 [tool.uv]
 package = false

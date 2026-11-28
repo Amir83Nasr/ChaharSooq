@@ -1,4 +1,4 @@
-# چهارسوق (Charsooq)
+# ChaharSooq
 
 Persian, RTL-first admin web application. Monorepo: Next.js frontend + FastAPI backend + PostgreSQL.
 
@@ -10,7 +10,7 @@ Three independent environments: Development (local), Staging (Vercel + FastAPI C
 - Backend: FastAPI, SQLAlchemy 2.x, Alembic, Pydantic, uv
 - Database: PostgreSQL (Production pins `postgres:19.0-trixie`; see [ADR 028](docs/adr/028-postgresql-19-upgrade-readiness.md))
 
-See [AGENTS.md](AGENTS.md) for architecture and agent rules.
+See [AGENTS.md](AGENTS.md) for architecture and agent rules, and [docs/README.md](docs/README.md) for the documentation index.
 
 ## Requirements
 
@@ -21,8 +21,8 @@ See [AGENTS.md](AGENTS.md) for architecture and agent rules.
 ## Installation
 
 ```bash
-make install                  # pnpm install, uv sync --locked, git hooks (Lefthook)
-cp backend/api/.env.example backend/api/.env.local
+make install                  # pnpm install, uv sync --locked --project apps/api, git hooks (Lefthook)
+cp apps/api/.env.example apps/api/.env.local
 cp apps/web/.env.example apps/web/.env.local
 ```
 
@@ -81,22 +81,22 @@ pnpm format:check # frontend format check
 pnpm test         # frontend unit tests
 pnpm --filter web build            # production build
 
-RUFF_CACHE_DIR=backend/api/.ruff_cache uv run --project backend/api ruff check .          # backend lint
-RUFF_CACHE_DIR=backend/api/.ruff_cache uv run --project backend/api ruff format --check . # backend format check
-uv run --project backend/api pyright                                                     # backend typecheck
-cd backend/api && uv run --no-sync pytest -q                                            # backend tests (reads pyproject)
+RUFF_CACHE_DIR=apps/api/.ruff_cache uv run --project apps/api ruff check .          # backend lint
+RUFF_CACHE_DIR=apps/api/.ruff_cache uv run --project apps/api ruff format --check . # backend format check
+uv run --project apps/api pyright                                                     # backend typecheck
+cd apps/api && uv run --no-sync pytest -q                                            # backend tests (reads pyproject)
 ```
 
 Caches are regenerable and gitignored. `make lint` and the git hooks set
-`RUFF_CACHE_DIR=backend/api/.ruff_cache` so Ruff keeps its cache under `backend/api/`
+`RUFF_CACHE_DIR=apps/api/.ruff_cache` so Ruff keeps its cache under `apps/api/`
 even when invoked from the repository root; use the same variable for manual Ruff runs,
-or run them from `backend/api`. Pytest already runs from `backend/api`, so its cache
+or run them from `apps/api`. Pytest already runs from `apps/api`, so its cache
 lands there too. `make clean-cache` also removes old cache copies from the repository
 root; `make clean-build` removes `.next` and Playwright artifacts.
 
 ## Environment variables
 
-Each app owns its env file: [backend/api/.env.example](backend/api/.env.example) (copy to `backend/api/.env.local`) and [apps/web/.env.example](apps/web/.env.example) (copy to `apps/web/.env.local`). Never commit real secrets. Values are environment-specific: never share secrets or `DATABASE_URL` between Development, Staging, and Production. Deployed environments get their variables from their own platform or server secret source, not from env files shipped with the repository. The backend reads its env file by absolute path, so every backend process resolves the same configuration sources. In Production the API and Alembic intentionally use different credentials (`DATABASE_URL` and `MIGRATION_DATABASE_URL`) for the same database. A shared root `.env.local` (or `.env`) is also loaded by both apps as a fallback, which is convenient for LAN/mobile dev (e.g. whitelisting device IPs in `ALLOWED_DEV_ORIGINS` / `CORS_ORIGINS`); per-app values take precedence.
+Each app owns its env file: [apps/api/.env.example](apps/api/.env.example) (copy to `apps/api/.env.local`) and [apps/web/.env.example](apps/web/.env.example) (copy to `apps/web/.env.local`). Never commit real secrets. Values are environment-specific: never share secrets or `DATABASE_URL` between Development, Staging, and Production. Deployed environments get their variables from their own platform or server secret source, not from env files shipped with the repository. The backend reads its env file by absolute path, so every backend process resolves the same configuration sources. In Production the API and Alembic intentionally use different credentials (`DATABASE_URL` and `MIGRATION_DATABASE_URL`) for the same database. A shared root `.env.local` (or `.env`) is also loaded by both apps as a fallback, which is convenient for LAN/mobile dev (e.g. whitelisting device IPs in `ALLOWED_DEV_ORIGINS` / `CORS_ORIGINS`); per-app values take precedence.
 
 | Variable                         | Purpose                                                                                                                                                                                                                                                                                                                                           |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -181,13 +181,13 @@ Products mirror an external catalog (`external_id` = Parsina `goodId`), and the 
 
 - **production** — live Parsina API (`PARSINA_*` credentials). The backend scheduler syncs at the interval configured in Settings (default `PARSINA_SYNC_INTERVAL_MINUTES`, 1440); the products page has a «به‌روزرسانی از پارسینا» button for a manual run.
 - **development** — the saved Parsina export in `data/`: `products.json` (same field names as `GET /Commodity`, preferred when present) with count-unit titles from `units.json` (same `Id`/`Title` map as `GET /BaseInfo/UnitCount`). `make db-seed-parsina` upserts it into the dev product mirror; existing product ids, categories, and competitor links are kept and rows missing from the export are deactivated, never deleted. The same button re-imports the file. No Parsina credentials are needed; the scheduler ticks on the same interval, like production. If only the older `data/parsina.csv` is available, its `countUnit` ids are resolved to titles from `units.json` or the Parsina unit table in `parsina_csv.py`. `make db-seed-demo` additionally gives every active product demo competitor prices (Digikala/Technolife for appliances, Sofa for furniture, DigiFresh for carpets) with two daily observations, the missing suggested-price weights, and demo floor/ceiling percentages, so all products-table columns are populated in dev. Demo bounds rotate through four clamp scenarios — below the floor, above the ceiling, inside the bounds, and no bounds — so the suggested-price clamp is visible in the table; only bounds the seed itself wrote are refreshed, while an admin's saved clamp is kept. The rotation is keyed on the synced product identity (`external_id`, or SKU for manual rows), so dev and staging show the same demo prices and bounds even though the two databases assign different ids. Demo links use a `demo-` URL path; re-running refreshes only those rows and never touches real/manual links.
-- **staging** — the same saved Parsina responses, committed under `backend/api/app/fixtures/` and selected by the explicit `DEPLOYMENT_ENV=staging` identity. The «به‌روزرسانی از پارسینا» button, the scheduler, unit titles, and the product cardex (saved invoices plus deterministic demo rows for uncovered products) all work without Parsina credentials. Production never reads these fixtures, and Development keeps using `data/`. `PARSINA_FIXTURE_DIR` can point at another directory outside Production. See [ADR 041](docs/adr/041-staging-parsina-fixture-simulation.md).
+- **staging** — the same saved Parsina responses, committed under `apps/api/app/fixtures/` and selected by the explicit `DEPLOYMENT_ENV=staging` identity. The «به‌روزرسانی از پارسینا» button, the scheduler, unit titles, and the product cardex (saved invoices plus deterministic demo rows for uncovered products) all work without Parsina credentials. Production never reads these fixtures, and Development keeps using `data/`. `PARSINA_FIXTURE_DIR` can point at another directory outside Production. See [ADR 041](docs/adr/041-staging-parsina-fixture-simulation.md).
 
 Both paths share one validation/apply routine and one DB lock, so runs never overlap. Manual runs return `202` and the UI polls `GET /integrations/parsina/status` until the run finishes, then re-fetches the table in place. A failed or partial fetch never overwrites the last successful data; rows missing from a complete listing are deactivated, never deleted.
 
 ## Competitor prices
 
-Competitor links and observations are stored separately from the Parsina catalog. In product details, admins can add Digikala, Technolife, or another public product URL; run a check; save a manual price/stock correction; disable the link; or delete it. Each product dialog also has a «به‌روزرسانی همه قیمت‌ها» button that re-checks all of its active links at once, and the products header has a «به‌روزرسانی قیمت رقبا» button that refreshes every active link in the background (poll `GET /integrations/competitors/status`, `409` while a run holds the lock). The same bulk refresh also runs automatically on a schedule set in Settings («فاصله به‌روزرسانی خودکار قیمت رقبا», default 24 hours). Automatic extraction is limited to Digikala and Technolife public product pages, uses JSON-LD product offers only, checks each host's `robots.txt`, validates redirects and public DNS, and stops for six hours after a `403` or `429`. Unknown stores remain manual-only. Prices expire after 24 hours by default and stale values are excluded from the table and competitor-price filters. Configure `COMPETITOR_REQUEST_INTERVAL_SECONDS` (default 5) and `COMPETITOR_PRICE_TTL_HOURS` (default 24) in `backend/api/.env.local`.
+Competitor links and observations are stored separately from the Parsina catalog. In product details, admins can add Digikala, Technolife, or another public product URL; run a check; save a manual price/stock correction; disable the link; or delete it. Each product dialog also has a «به‌روزرسانی همه قیمت‌ها» button that re-checks all of its active links at once, and the products header has a «به‌روزرسانی قیمت رقبا» button that refreshes every active link in the background (poll `GET /integrations/competitors/status`, `409` while a run holds the lock). The same bulk refresh also runs automatically on a schedule set in Settings («فاصله به‌روزرسانی خودکار قیمت رقبا», default 24 hours). Automatic extraction is limited to Digikala and Technolife public product pages, uses JSON-LD product offers only, checks each host's `robots.txt`, validates redirects and public DNS, and stops for six hours after a `403` or `429`. Unknown stores remain manual-only. Prices expire after 24 hours by default and stale values are excluded from the table and competitor-price filters. Configure `COMPETITOR_REQUEST_INTERVAL_SECONDS` (default 5) and `COMPETITOR_PRICE_TTL_HOURS` (default 24) in `apps/api/.env.local`.
 
 ## AI assistant foundation
 
@@ -195,7 +195,7 @@ The panel can talk to any OpenAI-compatible chat-completions endpoint. The owner
 
 `POST /api/v1/ai/stream` emits Server-Sent Events: `delta` frames carry `{"text": "..."}`, the terminal `done` frame carries `model` and `latency_ms`, and a provider failure after the stream opens is a terminal `error` frame with a Persian message. Missing configuration is still a normal `503` JSON response before the stream opens.
 
-Future features call `AIService.complete()` or `AIService.stream()` in `backend/api/app/services/ai.py`; they must not build their own provider requests. See [ADR 035](docs/adr/035-ai-provider-foundation.md) and [ADR 036](docs/adr/036-ai-streaming-sse.md).
+Future features call `AIService.complete()` or `AIService.stream()` in `apps/api/app/services/ai.py`; they must not build their own provider requests. See [ADR 035](docs/adr/035-ai-provider-foundation.md) and [ADR 036](docs/adr/036-ai-streaming-sse.md).
 
 ```bash
 GET  /api/v1/ai/settings   # owner only; never includes the key
@@ -217,7 +217,7 @@ make db-seed-demo       # demo competitor prices + daily changes for the product
 make db-clear-products  # delete all products + competitor links (development only)
 ```
 
-Staging helpers (they set `DEPLOYMENT_ENV=staging` and read `backend/api/.env.staging`):
+Staging helpers (they set `DEPLOYMENT_ENV=staging` and read `apps/api/.env.staging`):
 
 ```bash
 make db-sync-dev-to-staging # upsert dev data into staging Neon + demo competitor prices
@@ -231,9 +231,9 @@ Protected scripts read `DEPLOYMENT_ENV`, not `APP_ENV`: Staging and Production b
 reads `DATABASE_URL` or opens a connection. Running a script directly therefore needs the identity:
 
 ```bash
-DEPLOYMENT_ENV=development uv run --project backend/api python backend/api/scripts/migrate.py
-DEPLOYMENT_ENV=development uv run --project backend/api python backend/api/scripts/bootstrap_owner.py
-DEPLOYMENT_ENV=development uv run --project backend/api python backend/api/scripts/seed_admin.py
+DEPLOYMENT_ENV=development uv run --project apps/api python apps/api/scripts/migrate.py
+DEPLOYMENT_ENV=development uv run --project apps/api python apps/api/scripts/bootstrap_owner.py
+DEPLOYMENT_ENV=development uv run --project apps/api python apps/api/scripts/seed_admin.py
 ```
 
 `migrate.py` and `bootstrap_owner.py` accept all three identities because they are the explicit
@@ -246,26 +246,26 @@ migration runner and explicit owner bootstrap as part of the ordered steps in th
 
 ## Migrations
 
-Schema changes require an Alembic migration under `backend/api/migrations/`. Autogenerate from models, review, then apply (`make db-migrate`).
+Schema changes require an Alembic migration under `apps/api/migrations/`. Autogenerate from models, review, then apply (`make db-migrate`).
 
-- Migration is now a separate, controlled step: `backend/api/scripts/migrate.py` applies `head` under a PostgreSQL session-level advisory lock. The API lifespan runs the same locked path by default only in Development and Staging (`RUN_MIGRATIONS_ON_STARTUP=true`); Production defaults it to `false`.
+- Migration is now a separate, controlled step: `apps/api/scripts/migrate.py` applies `head` under a PostgreSQL session-level advisory lock. The API lifespan runs the same locked path by default only in Development and Staging (`RUN_MIGRATIONS_ON_STARTUP=true`); Production defaults it to `false`.
 - Migrations read `MIGRATION_DATABASE_URL` only. In Production it is mandatory and must use the migration role; the API's `DATABASE_URL` (application role) is never accepted as a migration credential. Development and Staging fall back to `DATABASE_URL` when the dedicated value is unset, preserving the previous single-URL behavior.
 - A plain `alembic upgrade head` also takes the same lock. The lock and the Alembic upgrade share one connection, so they cannot drift onto different sessions.
 - The lock key is fixed and documented (`app/core/migration_lock.py`, ASCII `charsooq`). A second runner waits up to `MIGRATION_LOCK_TIMEOUT_SECONDS` (default 60), then fails with a clear timeout instead of racing. On success or failure the lock is released; closing the connection or killing the process is the final PostgreSQL-side safety net.
 - PostgreSQL is required for the lock. SQLite keeps the previous development behavior; an explicitly identified Production deployment fails closed if the URL is not PostgreSQL or targets a loopback host.
 - The standalone runner never calls `create_all`, never creates a revision, and never prints the database URL or a password. A failed migration or lock timeout exits non-zero.
 - `RUN_MIGRATIONS_ON_STARTUP=false` skips only the lifespan migration. `RUN_OWNER_BOOTSTRAP_ON_STARTUP=false` skips only the env-managed owner; the two switches are independent. Production defaults both to `false` and rejects an explicit `true`.
-- The env owner can also be ensured explicitly after the schema is ready: `python backend/api/scripts/bootstrap_owner.py`. It never creates tables, is idempotent, and keeps the single-owner invariant. Production must use this explicit path with the startup flag `false`.
+- The env owner can also be ensured explicitly after the schema is ready: `python apps/api/scripts/bootstrap_owner.py`. It never creates tables, is idempotent, and keeps the single-owner invariant. Production must use this explicit path with the startup flag `false`.
 - Production order is fixed: secrets/configuration → database reachability → `scripts/migrate.py` → verify the migration succeeded → explicit `scripts/bootstrap_owner.py` when owner provisioning is needed → start the API with both startup flags `false` → check `/health` and `/ready`. Never start the API before the schema is at `head`.
 - CI proves it: fresh `upgrade head`, idempotent re-upgrade, single-head assertion, `alembic check` drift detection, and a downgrade/upgrade round-trip.
 - `make db-validate` runs the offline part locally (no database needed); `make check` includes it.
 
 ## API contract
 
-Base path `/api/v1`. Interactive docs: Swagger UI at `/docs` (start the API with `make dev-api` or `make dev-all`, then open <http://localhost:8000/docs>) and ReDoc at `/redoc`. Log in through `POST /api/v1/auth/login`; the browser sends the resulting HttpOnly cookie automatically. Committed OpenAPI snapshot: [backend/api/openapi.json](backend/api/openapi.json) — regenerate after any route/schema change:
+Base path `/api/v1`. Interactive docs: Swagger UI at `/docs` (start the API with `make dev-api` or `make dev-all`, then open [http://localhost:8000/docs](http://localhost:8000/docs)) and ReDoc at `/redoc`. Log in through `POST /api/v1/auth/login`; the browser sends the resulting HttpOnly cookie automatically. Committed OpenAPI snapshot: [apps/api/openapi.json](apps/api/openapi.json) — regenerate after any route/schema change:
 
 ```bash
-uv run --project backend/api python backend/api/scripts/export_openapi.py
+uv run --project apps/api python apps/api/scripts/export_openapi.py
 ```
 
 The frontend client (`apps/web/lib/api.ts`) mirrors these shapes; see [AGENTS.md](AGENTS.md) section 11.
@@ -274,7 +274,7 @@ The frontend client (`apps/web/lib/api.ts`) mirrors these shapes; see [AGENTS.md
 
 - Frontend unit tests: `packages/ui/src/lib/*.test.ts` (vitest) — Persian digits, `٬` grouping, `٫` dates
 - Frontend e2e: `apps/web/e2e/` (playwright) — unauthenticated redirects, Persian login form, RTL shell, mobile layout; runs against the production build without a backend — `pnpm --filter web test:e2e`
-- Backend tests: `backend/api/tests/` (pytest) — auth flow, roles and user management, product CRUD, validation envelope
+- Backend tests: `apps/api/tests/` (pytest) — auth flow, roles and user management, product CRUD, validation envelope
 - CI runs lint, format check, typecheck, both test suites, the production build, and the Playwright e2e suite. Staging deploys through the Vercel/FastAPI Cloud Git integration.
 - A `v*` tag triggers the release workflow, which verifies that commit, builds and pushes the API and web images, and only then publishes the GitHub Release with the verified digests in its body ([ADR 019](docs/adr/019-release-publication-after-image-verification.md)). Deployment is a separate, explicit operator step: `make prod-deploy` runs a single-slot, digest-pinned, health-gated script on the server (or over SSH with `SSH_HOST=...`) and deploys the newest published Release. It has not been executed yet; see [AGENTS.md](AGENTS.md) section 3, [ADR 018](docs/adr/018-simple-production-deploy.md) and [ADR 021](docs/adr/021-github-release-deploy-discovery.md). The earlier runner/Blue-Green design in ADR 016/017 is superseded.
 
@@ -287,8 +287,10 @@ make build
 ## Production Docker stack
 
 Production uses a separate file, [compose.production.yml](compose.production.yml); it does not read
-or extend [compose.local.yml](compose.local.yml). The stack is built for a Docker Engine host such as
-`market-linux` but this repository does not deploy it and the stack is not live yet.
+or extend [compose.local.yml](compose.local.yml). The deploy path is pull-only; the recorded
+host-build fallback uses the separate [compose.production.build.yml](compose.production.build.yml)
+overlay. The stack is built for a Docker Engine host such as `market-linux` but this repository does
+not deploy it and the stack is not live yet.
 
 ```bash
 make prod-config    # validate compose structure; no secret files needed
@@ -384,7 +386,7 @@ Only the reverse proxy publishes a host port, and only on one approved internal 
 `80`/`443` (`${CHARSOOQ_PROXY_BIND_IP}`), while `db`, `provision`, `migrate`, `api`, and `web` listen
 only on internal Compose networks (`web:3000`, `api:8000`, `db:5432`). Caddy reaches `web` through a
 dedicated `proxy` network and has no route to the API or PostgreSQL. TLS termination, forwarded
-headers, and HSTS are implemented in [`deploy/caddy`](deploy/caddy) and covered in [AGENTS.md](AGENTS.md)
+headers, and HSTS are implemented in [`infra/deploy/caddy`](infra/deploy/caddy) and covered in [AGENTS.md](AGENTS.md)
 section 3; no certificate is installed and the proxy is not deployed yet. Container logs are bounded
 (`json-file`, 10 MB × 5 per service) so an unrotated stream cannot fill the host disk. The owner-only **پشتیبان‌گیری** page (in the سیستم section of the sidebar) enables automatic backups (off by default, then every
 7 days), queues a manual dump, uploads and downloads `pg_dump --format=custom` archives, and

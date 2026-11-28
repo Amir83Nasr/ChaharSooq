@@ -8,9 +8,10 @@ Setup: [README.md](README.md); contributions: [CONTRIBUTING.md](CONTRIBUTING.md)
 This file is the single source of agent rules. Other documents:
 
 - [docs/adr/](docs/adr/) — decisions, append-only; never renumber or delete.
-- [Parsina API contract](docs/parsina-api.pdf) — source of truth (not the `data/` fixtures).
+- [docs/README.md](docs/README.md) — index of the documentation set.
+- [Parsina API contract](docs/integrations/parsina-api.pdf) — source of truth (not the `data/` fixtures).
   When you need to read the Parsina documentation, read
-  [docs/parsina-api.md](docs/parsina-api.md) — a derived, searchable Markdown transcription;
+  [docs/integrations/parsina-api.md](docs/integrations/parsina-api.md) — a derived, searchable Markdown transcription;
   the PDF remains authoritative.
 
 | Area                     | Decisions                                                                                                                                                                                                                                                                                                                                                              |
@@ -41,25 +42,29 @@ This file is the single source of agent rules. Other documents:
 | AI keepalive (038)       | [SSE keepalives for long AI streams](docs/adr/038-sse-keepalive-long-streams.md) (`: ping` every 10s, terminal errors for unexpected failures, five-minute dev proxy timeout)                                                                                                                                                                                          |
 | AI reports (039)         | [Persisted AI reports and a fast analysis model](docs/adr/039-ai-report-persistence-and-fast-model.md) (last report per product in PostgreSQL; owner GET/DELETE; separate model superseded by 040)                                                                                                                                                                     |
 | AI roles (040)           | [Admin-managed AI settings, one model, shared analysis](docs/adr/040-admin-ai-settings-single-model.md) (owner/admin settings, generation and deletion; viewers read reports; one model; `/ai/stream` owner-only)                                                                                                                                                      |
-| Staging simulation (041) | [Staging Parsina simulation from bundled fixtures](docs/adr/041-staging-parsina-fixture-simulation.md) (`backend/api/app/fixtures` selected by the Staging identity; catalog sync and cardex work without Parsina credentials; full dev→staging data mirror)                                                                                                           |
+| Staging simulation (041) | [Staging Parsina simulation from bundled fixtures](docs/adr/041-staging-parsina-fixture-simulation.md) (`apps/api/app/fixtures` selected by the Staging identity; catalog sync and cardex work without Parsina credentials; full dev→staging data mirror)                                                                                                              |
+| Monorepo layout (042)    | [Apps directory and infra layout](docs/adr/042-monorepo-layout-apps-api-and-infra.md) (`backend/api` → `apps/api`; Docker build definitions under `infra/docker/`, host runtime stays in `deploy/`)                                                                                                                                                                    |
 
 ## 1. Repository map
 
-| Path                                                                          | Contents                                                         |
-| ----------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `apps/web`                                                                    | Next.js app: routes, components, API client, e2e tests           |
-| `packages/ui`                                                                 | Shared UI kit: shadcn primitives, Persian formatting, styles     |
-| `packages/eslint-config`, `packages/typescript-config`                        | Shared lint and TS configs                                       |
-| `backend/api`                                                                 | FastAPI service: `app/`, `migrations/`, `tests/`, `scripts/`     |
-| `backend/api/openapi.json`                                                    | Generated snapshot; never edit by hand                           |
-| `deploy/`, `.github/workflows/`, `Dockerfile.*`, `compose.local.yml`, `data/` | Runtime material, CI, images, local stack, gitignored local data |
+| Path                                                   | Contents                                                              |
+| ------------------------------------------------------ | --------------------------------------------------------------------- |
+| `apps/web`                                             | Next.js app: routes, components, API client, e2e tests                |
+| `packages/ui`                                          | Shared UI kit: shadcn primitives, Persian formatting, styles          |
+| `packages/eslint-config`, `packages/typescript-config` | Shared lint and TS configs                                            |
+| `apps/api`                                             | FastAPI service: `app/`, `migrations/`, `tests/`, `scripts/`          |
+| `apps/api/openapi.json`                                | Generated snapshot; never edit by hand                                |
+| `infra/docker/`                                        | Docker build definitions (`api/`, `web/`); Build Context is repo root |
+| `infra/deploy/`                                        | Host runtime: Caddy, systemd, TLS lifecycle, deploy/ops scripts       |
+| `.github/workflows/`, `compose.local.yml`, `data/`     | CI, local stack, gitignored local data                                |
 
 Do not add a workspace or top-level folder without an ADR. New decisions get the next ADR number;
 never renumber existing ADRs.
 
 ## 2. Toolchain
 
-- Node 22 + pnpm 11 (`.node-version`); Python 3.12 + uv (`.python-version`). No npm/yarn or pip/Poetry.
+- Node 22 + pnpm 11 (`engines` in `package.json`); Python 3.12 + uv
+  (`requires-python` in `pyproject.toml`). No npm/yarn or pip/Poetry.
 - `pnpm-lock.yaml` and `uv.lock` are authoritative: `pnpm install --frozen-lockfile`,
   `uv sync --locked`.
 - Never write `latest` into a manifest; confirm a new dependency is needed and not covered by an
@@ -114,7 +119,7 @@ Charsooq has exactly three independent environments
   the same major. A major bump is a data migration with a rehearsal, never only an image-tag change
   ([ADR 028](docs/adr/028-postgresql-19-upgrade-readiness.md)).
 - Migrations run only against the environment's own database via the locked runner
-  (`backend/api/scripts/migrate.py`, `MIGRATION_DATABASE_URL`). Production order: secrets/config →
+  (`apps/api/scripts/migrate.py`, `MIGRATION_DATABASE_URL`). Production order: secrets/config →
   DB reachability → migration → verify → explicit owner bootstrap if needed → API with
   `RUN_MIGRATIONS_ON_STARTUP=false` and `RUN_OWNER_BOOTSTRAP_ON_STARTUP=false` → `/health`, `/ready`.
   Never start the API before the schema is at `head`; no auto-migrate or auto-bootstrap in Production.
@@ -223,7 +228,7 @@ This is an admin panel with password login.
   writes. The owner cannot be deleted and the last management account cannot be removed.
 - Rate-limit login to 10/min per IP and username. No auth tokens in `localStorage`/`sessionStorage`;
   never log passwords, session IDs, API keys, secrets, or Authorization headers.
-- Never commit secrets. Only per-app `.env.example` files (`backend/api/`, `apps/web/`) are tracked;
+- Never commit secrets. Only per-app `.env.example` files (`apps/api/`, `apps/web/`) are tracked;
   `.dockerignore` excludes `.env*` from images. Keep secrets and `DATABASE_URL` per environment;
   never load Production data into non-production automatically. Dev-only defaults are fine;
   Production seeding needs `OWNER_PASSWORD` explicitly (legacy `ADMIN_PASSWORD` alias accepted).
@@ -287,8 +292,8 @@ before touching header blur, grid placement, sidebar duration, or global transit
   Persian digits/Jalali dates, capped at 50,000 rows (`409 export_too_large`). Any signed-in
   account may download them.
 - After any route or schema change regenerate the committed snapshot:
-  `uv run --project backend/api python backend/api/scripts/export_openapi.py`. `make openapi-check`
-  (part of `make check` and CI) must pass; never edit `backend/api/openapi.json` by hand.
+  `uv run --project apps/api python apps/api/scripts/export_openapi.py`. `make openapi-check`
+  (part of `make check` and CI) must pass; never edit `apps/api/openapi.json` by hand.
 - `apps/web/lib/api.ts` and `apps/web/lib/api-types.ts` mirror the contract manually — update both
   sides in the same change and run `make typecheck`.
 
@@ -298,7 +303,7 @@ before touching header blur, grid placement, sidebar duration, or global transit
   `make build` is the production web build. CI runs the same gates plus Playwright e2e.
 - Frontend: `pnpm --filter @workspace/ui test` (Persian digits, `٬` grouping, `٫` Jalali dates,
   `<Price />`); `pnpm --filter web test:e2e` runs against the production build without a backend.
-- Backend: `cd backend/api && uv run --no-sync pytest -q` (in-memory SQLite; CI adds PostgreSQL 19).
+- Backend: `cd apps/api && uv run --no-sync pytest -q` (in-memory SQLite; CI adds PostgreSQL 19).
 - Lefthook runs fast checks on commit and broader checks on push. Do not bypass with `--no-verify`
   unless a maintainer asks.
 

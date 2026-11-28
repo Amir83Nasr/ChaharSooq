@@ -9,4 +9,4 @@ uv.lock
 *.min.js
 *.min.css
 # Generated artifact — formatted by export_openapi.py, never by hand.
-backend/api/openapi.json
+apps/api/openapi.json

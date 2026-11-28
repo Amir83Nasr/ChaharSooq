@@ -1,65 +1,28 @@
-# Production stack for market-linux. Development lives in compose.local.yml and the
-# two files are intentionally independent: nothing here is inherited from the
-# development file or from .env files.
+# Production stack for market-linux (single slot). Development is
+# compose.local.yml; the two files are independent. Host builds use the
+# compose.production.build.yml overlay and never deploy.sh.
 #
-# Secrets are file-backed and live outside this repository. Set
-# CHARSOOQ_SECRETS_DIR to the directory that holds them (default:
-# /etc/charsooq/secrets); see README.md (Production Docker stack) and
-# AGENTS.md section 3 for the required names, ownership, and permissions.
-# No secret value belongs here.
-#
-# Deployment values are required and deliberately have no default, so an
-# unconfigured stack fails to start instead of publishing a port on every
-# interface, guessing an internal subnet, or trusting an unverified proxy:
+# Required deployment values have no default, so an unconfigured system fails
+# to start instead of guessing a port, subnet, or proxy peer:
 #   CHARSOOQ_PROXY_BIND_IP  approved internal IP that Caddy binds 80/443 to
 #   CHARSOOQ_SITE_HOST      internal DNS name or IP that users open
 #   CHARSOOQ_EDGE_SUBNET    conflict-checked CIDR for the web<->api network
 #   CHARSOOQ_WEB_EDGE_IP    web's fixed address; the API's only trusted proxy
-# See README.md (Production Docker stack) and AGENTS.md section 3.
-#
-# deploy/scripts/deploy.sh is the single deploy entry point. It pulls the
-# released images by digest, runs provision and migrate once, then starts the
-# api/web pair. Caddy forwards to the single `web` service.
+#   CHAHARSOQ_API_IMAGE / CHAHARSOQ_WEB_IMAGE  digest-pinned release images
+# Secrets are file-backed under CHARSOOQ_SECRETS_DIR (default
+# /etc/charsooq/secrets). Layout, service order, and policies are documented in
+# infra/deploy/README.md; deploy.sh is the only deploy entry point.
 name: chaharsooq-production
 
-# OCI metadata for a locally built image. `make prod-build` fills these in
-# from the checkout, so even the host-build fallback carries the commit it
-# came from. A manual `docker compose build` leaves them at their defaults,
-# which mark the image as not release-tracked.
-x-build-args: &build-args
-  VCS_REF: ${CHARSOOQ_BUILD_REVISION:-unknown}
-  BUILD_DATE: ${CHARSOOQ_BUILD_DATE:-unknown}
-  VERSION: ${CHARSOOQ_BUILD_VERSION:-unknown}
-  SOURCE: ${CHARSOOQ_BUILD_SOURCE:-unknown}
-
+# Released images only: an unset or moving reference must fail closed instead of
+# running whatever sits in the local image cache. Pin by digest (ADR 015).
 x-api-image: &api-image
-  # Production runs published images, never an ad-hoc host build. The
-  # reference is required and has no default: an unset or moving reference
-  # must fail closed instead of silently running whatever happens to sit in
-  # the local image cache. Select a release by digest:
-  #   export CHAHARSOQ_API_IMAGE='ghcr.io/<namespace>/chaharsooq-api@sha256:<digest>'
-  # See AGENTS.md section 3 (release flow).
   image: ${CHAHARSOQ_API_IMAGE:?set CHAHARSOQ_API_IMAGE to the released image reference, for example ghcr.io/<namespace>/chaharsooq-api@sha256:<digest>}
-  # Pull the published image when it is not in the local cache. With a digest
-  # reference this is what makes the deployed bytes the released bytes.
   pull_policy: missing
-  build:
-    context: .
-    dockerfile: Dockerfile.api
-    args: *build-args
 
 x-web-image: &web-image
-  # Same contract as the API image: an explicit, immutable reference and no
-  # default. `CHAHARSOQ_WEB_IMAGE` must come from the same release as
-  # `CHAHARSOQ_API_IMAGE`.
   image: ${CHAHARSOQ_WEB_IMAGE:?set CHAHARSOQ_WEB_IMAGE to the released image reference, for example ghcr.io/<namespace>/chaharsooq-web@sha256:<digest>}
   pull_policy: missing
-  build:
-    context: .
-    dockerfile: Dockerfile.web
-    args:
-      <<: *build-args
-      API_URL_INTERNAL: http://api:8000
 
 x-service-env: &service-env
   APP_ENV: production
@@ -68,20 +31,21 @@ x-service-env: &service-env
 
 x-api-env: &api-env
   <<: *service-env
-  # The ordered one-shot steps below are the only supported path in Production.
+  # The ordered one-shot steps are the only supported Production path.
   RUN_MIGRATIONS_ON_STARTUP: "false"
   RUN_OWNER_BOOTSTRAP_ON_STARTUP: "false"
-  # Browser traffic is same-origin through Next's /api/* rewrite, so no
-  # cross-origin browser requests are allowed.
+  # Browser traffic is same-origin through Next's /api/* rewrite.
   CORS_ORIGINS: ""
   SESSION_SAMESITE: lax
-  # Logical archives live on a named volume the API user owns. Mounted only
-  # into `api` below; the one-shot provision/migrate steps never need it.
   BACKUP_DIR: /var/backups/charsooq
 
-# Docker's json-file driver has no size limit by default, so an unrotated
-# stdout stream can fill the host disk and take PostgreSQL with it. Bound every
-# service's log at the container level.
+x-api-runtime-env: &api-runtime-env
+  <<: *api-env
+  # Temporary for the current HTTP-only internal deployment; set "true" with HTTPS.
+  SESSION_COOKIE_SECURE: "false"
+
+# Docker's json-file driver is unbounded by default; an unrotated stream can fill
+# the host disk and take PostgreSQL with it.
 x-logging: &default-logging
   driver: json-file
   options:
@@ -92,11 +56,6 @@ x-api-service: &api-service
   <<: *api-image
   restart: unless-stopped
   logging: *default-logging
-  environment:
-    <<: *api-env
-    # Temporary for the current HTTP-only internal deployment. Set to "true" once
-    # HTTPS is enabled for Production.
-    SESSION_COOKIE_SECURE: "false"
   secrets:
     - database_url
     - session_secret
@@ -166,11 +125,8 @@ services:
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
     secrets:
       - postgres_password
-    # PostgreSQL 19 stores its cluster in /var/lib/postgresql/19/docker and the
-    # image's declared volume is the /var/lib/postgresql parent. Mounting the
-    # old /var/lib/postgresql/data path would persist an empty directory. Never
-    # start a 19 image against an 18 cluster — the entrypoint would create an
-    # empty 19 cluster beside it and the app would see no data.
+    # PostgreSQL 19 keeps its cluster under a versioned subdirectory; mount the
+    # declared parent, never the old .../data path (ADR 028).
     volumes:
       - pgdata:/var/lib/postgresql
     networks:
@@ -187,26 +143,21 @@ services:
           cpus: "1"
           memory: 512M
 
-  # One-shot role and grant provisioning. It connects with the container's
-  # administrative role (postgres_password) and reads the two database URLs to
-  # derive the application and migration role names/passwords. Idempotent on
-  # both a fresh volume and an existing single-role volume.
+  # One-shot, idempotent role and grant provisioning; reads the two database
+  # URLs to derive the application and migration roles.
   provision:
     <<: *api-image
-    command: ["python", "backend/api/scripts/provision_database_roles.py"]
+    command: ["python", "apps/api/scripts/provision_database_roles.py"]
     logging: *default-logging
     environment:
       <<: *service-env
-      # Name of the image-created administrative role, not a secret.
       POSTGRES_USER: charsooq
     secrets:
       - postgres_password
       - database_url
       - migration_database_url
-    # The postgres_password file is owned by the PostgreSQL image user
-    # (999:999) and mode 0440. The API image runs as 10001, so this one-shot
-    # service joins GID 999 to read that file; the other two secrets are
-    # owned by 10001 and need no extra group.
+    # postgres_password is owned by the PostgreSQL image user (999:999, 0440);
+    # this one-shot service joins GID 999 to read it.
     group_add:
       - "999"
     restart: "no"
@@ -221,14 +172,11 @@ services:
           cpus: "1"
           memory: 512M
 
-  # One-shot schema upgrade. It exits 0 only when the database is at head, and
-  # the active slot API must not be started until this service completes
-  # successfully. A failure therefore stops the release with the database
-  # untouched by the new slot. It receives only the migration credential: no
-  # administrative password and no application URL.
+  # One-shot schema upgrade through the locked runner; the API must not start
+  # until it exits 0. It receives only the migration credential.
   migrate:
     <<: *api-image
-    command: ["python", "backend/api/scripts/migrate.py"]
+    command: ["python", "apps/api/scripts/migrate.py"]
     logging: *default-logging
     environment: *api-env
     secrets:
@@ -247,54 +195,34 @@ services:
           cpus: "1"
           memory: 512M
 
-  # Internal reverse proxy (HTTP-only or HTTPS/TLS, configuration-driven). It is
-  # attached to `proxy` only, so it has no route to the API, `db`, `provision`,
-  # or `migrate`. It publishes 80/443 bound to one approved internal IP and
-  # nothing else; no Docker socket and no host filesystem beyond the read-only
-  # config directories below. It forwards to the single `web` service.
+  # Internal reverse proxy on `proxy` only: no route to the API, db, provision,
+  # or migrate. Publishes 80/443 on one approved IP and forwards to `web`.
   caddy:
     image: caddy:2.11.9-alpine
     restart: unless-stopped
     logging: *default-logging
     environment:
-      # `{$VAR}` in the Caddyfile reads these. Protocol/TLS are explicit config:
-      # HTTP-only (current temporary Production): PUBLIC_SCHEME=http, TLS_MODE=none,
-      # CADDY_AUTO_HTTPS=off. HTTPS: PUBLIC_SCHEME=https, TLS_MODE=organization|internal-ca.
+      # Read by {$VAR} in the Caddyfile; protocol/TLS are explicit config.
       CHARSOOQ_SITE_HOST: ${CHARSOOQ_SITE_HOST:?set CHARSOOQ_SITE_HOST to the approved internal DNS name or IP}
       CHARSOOQ_PUBLIC_SCHEME: ${CHARSOOQ_PUBLIC_SCHEME:-https}
-      # Published port, used for X-Forwarded-Port (80 for HTTP-only, 443 for HTTPS).
       CHARSOOQ_PUBLIC_PORT: ${CHARSOOQ_PUBLIC_PORT:-443}
       CHARSOOQ_CADDY_AUTO_HTTPS: ${CHARSOOQ_CADDY_AUTO_HTTPS:-off}
-      # HTTPS: organization (files from the organization CA) or internal-ca.
-      # HTTP-only: none (no TLS, no redirect, no HSTS).
       CHARSOOQ_TLS_MODE: ${CHARSOOQ_TLS_MODE:-organization}
-      # HSTS max-age in seconds for HTTPS modes only (tls-none does not send HSTS).
       CHARSOOQ_HSTS_MAX_AGE: ${CHARSOOQ_HSTS_MAX_AGE:-31536000}
     ports:
-      # host_ip:host_port:container_port. Binding an explicit IP is required:
-      # a bare "80:80" would publish on every interface. IPv6 is not configured.
-      # Port bindings are kept as configured; active protocol/listener behavior is
-      # controlled by Caddy config values (HTTP-only or HTTPS).
+      # host_ip:host_port:container_port — an explicit IP is required, never
+      # 0.0.0.0. IPv6 is not configured.
       - "${CHARSOOQ_PROXY_BIND_IP:?set CHARSOOQ_PROXY_BIND_IP to the approved internal IP}:80:80"
       - "${CHARSOOQ_PROXY_BIND_IP:?set CHARSOOQ_PROXY_BIND_IP to the approved internal IP}:443:443"
     volumes:
-      # Certificate authority, issued certificates, and OCSP state. Losing this
-      # volume rotates Caddy's internal CA and breaks every trusting client.
-      # Mount it before the certificate directory: that mountpoint is created
-      # inside this writable volume.
+      # Mount caddy_data before /data/certs: the cert mountpoint is created
+      # inside the writable volume (ADR 012/013).
       - caddy_data:/data
-      # Read-only Caddyfile and snippets, including the static upstream.
-      - ./deploy/caddy:/etc/caddy:ro
-      # Certificate material stays outside the repository. Unused in
-      # `internal-ca` mode; the directory may be empty. It must not be nested
-      # under /etc/caddy, which is a read-only bind mount: Docker cannot create
-      # a mountpoint there while the root filesystem is read-only.
+      - ./infra/deploy/caddy:/etc/caddy:ro
       - ${CHARSOOQ_TLS_DIR:-/etc/charsooq/tls}:/data/certs:ro
       - caddy_config:/config
     networks:
       - proxy
-    # Caddy binds low ports, so it keeps NET_BIND_SERVICE and drops the rest.
-    # The root filesystem is read-only; /data, /config, and /tmp are writable.
     read_only: true
     tmpfs:
       - /tmp
@@ -310,19 +238,13 @@ services:
           cpus: "1"
           memory: 256M
 
-  # Single deployable pair. The web image bakes API_URL_INTERNAL=http://api:8000
-  # at build time, so the API is reachable as the network alias `api` on `edge`.
-  # Caddy publishes to `web`; a deploy is a plain `docker compose up -d`.
+  # The single deployable pair; Caddy publishes `web`, which reaches `api`.
   api:
     <<: *api-service
     environment:
-      <<: *api-env
-      SESSION_COOKIE_SECURE: "false"
-      # Uvicorn's --proxy-headers trusts forwarded headers only from this peer:
-      # web's fixed address on edge, never a wildcard.
+      <<: *api-runtime-env
+      # --proxy-headers trusts forwarded headers only from web's fixed address.
       FORWARDED_ALLOW_IPS: ${CHARSOOQ_WEB_EDGE_IP:?set CHARSOOQ_WEB_EDGE_IP to the web fixed address on edge}
-    # Named volume, so an image update keeps the archives. The image creates the
-    # directory owned by UID/GID 10001, so no extra init service is required.
     volumes:
       - backups:/var/backups/charsooq
     networks:
@@ -344,16 +266,13 @@ services:
         condition: service_healthy
 
 networks:
-  # Caddy <-> web only. Deliberately has no explicit subnet: Docker's address
-  # pool may still collide with the organization's routes, so a subnet is only
-  # assigned after the conflict check recorded in the deployment documentation.
+  # Caddy <-> web only; no guessed subnet (organization routes may collide).
   proxy:
     driver: bridge
   # Database-only network: PostgreSQL has no route to the outside world.
   backend:
     internal: true
-  # web <-> api. The subnet comes from the operator because a guessed CIDR can
-  # collide with the internal network of the organization.
+  # web <-> api; the subnet is operator-supplied, never guessed.
   edge:
     driver: bridge
     ipam:
@@ -364,13 +283,12 @@ volumes:
   pgdata:
   caddy_data:
   caddy_config:
-  # Backup archives. Never removed by a deploy; retention prunes files inside it.
+  # Backup archives; a deploy never removes them (ADR 023).
   backups:
 
 secrets:
-  # File-backed Compose secrets are bind-mounted read-only into /run/secrets.
-  # Host owner/mode are what the container sees; `uid`/`gid`/`mode` here would
-  # only apply to Swarm secrets, so they are deliberately not set.
+  # File-backed Compose secrets are bind-mounted read-only at /run/secrets. Host
+  # owner/mode are what the container sees; uid/gid/mode apply only to Swarm.
   postgres_password:
     file: ${CHARSOOQ_SECRETS_DIR:-/etc/charsooq/secrets}/postgres_password
   database_url:

@@ -1,6 +1,6 @@
 # Git hooks. Install with `make install` (or `pnpm exec lefthook install`).
 # pre-commit stays fast: only staged files, per-file commands. pre-push runs the broader checks.
-# Ruff runs from the repo root, so RUFF_CACHE_DIR keeps its cache under backend/api/.
+# Ruff runs from the repo root, so RUFF_CACHE_DIR keeps its cache under apps/api/.
 pre-commit:
   parallel: true
   commands:
@@ -12,11 +12,11 @@ pre-commit:
       glob: "*.{ts,tsx,mts}"
       run: pnpm exec eslint --no-warn-ignored {staged_files}
     ruff-check:
-      glob: "backend/**/*.py"
-      run: RUFF_CACHE_DIR=backend/api/.ruff_cache uv run --no-sync --project backend/api ruff check {staged_files}
+      glob: "apps/api/**/*.py"
+      run: RUFF_CACHE_DIR=apps/api/.ruff_cache uv run --no-sync --project apps/api ruff check {staged_files}
     ruff-format:
-      glob: "backend/**/*.py"
-      run: RUFF_CACHE_DIR=backend/api/.ruff_cache uv run --no-sync --project backend/api ruff format {staged_files}
+      glob: "apps/api/**/*.py"
+      run: RUFF_CACHE_DIR=apps/api/.ruff_cache uv run --no-sync --project apps/api ruff format {staged_files}
       stage_fixed: true
 
 pre-push:
@@ -24,10 +24,10 @@ pre-push:
     frontend:
       run: pnpm lint && pnpm format:check && pnpm typecheck && pnpm test
     backend:
-      run: RUFF_CACHE_DIR=backend/api/.ruff_cache uv run --no-sync --project backend/api ruff check . && RUFF_CACHE_DIR=backend/api/.ruff_cache uv run --no-sync --project backend/api ruff format --check . && uv run --no-sync --project backend/api pyright && cd backend/api && uv run --no-sync pytest -q
+      run: RUFF_CACHE_DIR=apps/api/.ruff_cache uv run --no-sync --project apps/api ruff check . && RUFF_CACHE_DIR=apps/api/.ruff_cache uv run --no-sync --project apps/api ruff format --check . && uv run --no-sync --project apps/api pyright && cd apps/api && uv run --no-sync pytest -q
     # No database needed: single-head check + offline SQL render of every migration.
     migrations:
-      run: cd backend/api && uv run --no-sync alembic heads && uv run alembic upgrade head --sql > /dev/null
-    # Read-only: fails if backend/api/openapi.json is stale, without touching the tree.
+      run: cd apps/api && uv run --no-sync alembic heads && uv run alembic upgrade head --sql > /dev/null
+    # Read-only: fails if apps/api/openapi.json is stale, without touching the tree.
     openapi:
-      run: uv run --no-sync --project backend/api python backend/api/scripts/check_openapi_fresh.py
+      run: uv run --no-sync --project apps/api python apps/api/scripts/check_openapi_fresh.py

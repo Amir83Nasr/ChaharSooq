@@ -46,6 +46,7 @@ help help-all: ## Show the short user list (help) or every target (help-all)
 # ─── CONFIG / VARIABLES ───────────────────────────────────
 COMPOSE_FILE ?= compose.local.yml ## Local development compose file (hot reload)
 COMPOSE_PROD_FILE ?= compose.production.yml ## Production compose file (separate from development)
+COMPOSE_PROD_BUILD_FILE ?= compose.production.build.yml ## Build-only overlay for the prod-build fallback
 CHARSOOQ_SECRETS_DIR ?= /etc/charsooq/secrets ## Host directory of production secret files (never committed)
 CHARSOOQ_TLS_DIR ?= /etc/charsooq/tls ## Host directory of organization TLS material (never committed)
 PROD_ENV_FILE ?= /etc/charsooq/production.env
@@ -61,20 +62,21 @@ YES ?= 0 ## Set YES=1 to skip the confirmation prompt for db-sync-dev-to-staging
 FULL ?= 0 ## Set FULL=1 to also soft-deactivate staging products absent from dev (mirror)
 
 # Shared command prefixes: shorter recipes, identical semantics.
-UV_RUN := uv run --no-sync --project backend/api
-PY_SCRIPT := $(UV_RUN) python backend/api/scripts/
-STAGING_ENV_FILE := $(CURDIR)/backend/api/.env.staging
-UV_STAGING_PY := $(UV_RUN) --env-file $(STAGING_ENV_FILE) python backend/api/scripts/
-# Keep ruff's cache under backend/api even when ruff is invoked from the repo root.
-RUFF := RUFF_CACHE_DIR=$(CURDIR)/backend/api/.ruff_cache $(UV_RUN) ruff
-UVICORN := $(UV_RUN) uvicorn app.main:app --app-dir backend/api --host 0.0.0.0 --port 8000 --reload
+UV_RUN := uv run --no-sync --project apps/api
+PY_SCRIPT := $(UV_RUN) python apps/api/scripts/
+STAGING_ENV_FILE := $(CURDIR)/apps/api/.env.staging
+UV_STAGING_PY := $(UV_RUN) --env-file $(STAGING_ENV_FILE) python apps/api/scripts/
+# Keep ruff's cache under apps/api even when ruff is invoked from the repo root.
+RUFF := RUFF_CACHE_DIR=$(CURDIR)/apps/api/.ruff_cache $(UV_RUN) ruff
+UVICORN := $(UV_RUN) uvicorn app.main:app --app-dir apps/api --host 0.0.0.0 --port 8000 --reload
 COMPOSE := docker compose -f $(COMPOSE_FILE)
 COMPOSE_PROD := docker compose -f $(COMPOSE_PROD_FILE)
+COMPOSE_PROD_BUILD := docker compose -f $(COMPOSE_PROD_FILE) -f $(COMPOSE_PROD_BUILD_FILE)
 
 # ─── INSTALL / SETUP ──────────────────────────────────────
 install: ## @user Install frontend and backend dependencies and git hooks
 	pnpm install --frozen-lockfile
-	uv sync --locked
+	uv sync --locked --project apps/api
 	pnpm exec lefthook install
 
 # Caches are always regenerable and gitignored: removing them never loses source.
@@ -82,18 +84,18 @@ install: ## @user Install frontend and backend dependencies and git hooks
 # the shared ~/.cache/uv is left alone because every project on the machine uses it.
 clean-cache: ## Remove regenerable tool caches (turbo, ruff, pytest, mypy, uv, __pycache__)
 	rm -rf .turbo apps/web/.turbo packages/ui/.turbo \
-		.ruff_cache backend/api/.ruff_cache \
-		.pytest_cache backend/api/.pytest_cache \
-		.mypy_cache backend/api/.mypy_cache \
-		.pyright backend/api/.pyright \
-		.uv-cache backend/api/.uv-cache
+		.ruff_cache apps/api/.ruff_cache \
+		.pytest_cache apps/api/.pytest_cache \
+		.mypy_cache apps/api/.mypy_cache \
+		.pyright apps/api/.pyright \
+		.uv-cache apps/api/.uv-cache
 	find . \( -name node_modules -o -name .venv -o -name .git \) -prune -o \
 		-type d -name __pycache__ -prune -exec rm -rf {} +
 
 clean-build: ## Remove build output and test artifacts (.next, playwright, coverage)
 	rm -rf apps/web/.next apps/web/test-results apps/web/playwright-report apps/web/blob-report
-	rm -rf coverage backend/api/coverage htmlcov backend/api/htmlcov
-	rm -f .coverage .coverage.* backend/api/.coverage backend/api/.coverage.*
+	rm -rf coverage apps/api/coverage htmlcov apps/api/htmlcov
+	rm -f .coverage .coverage.* apps/api/.coverage apps/api/.coverage.*
 
 clean: clean-cache clean-build ## @user Remove regenerable caches and build output
 
@@ -106,7 +108,7 @@ dev-api: db-wait ## @user Start backend API with reload (waits for postgres firs
 	$(UVICORN)
 
 dev-all: db-migrate ## Start backend + frontend together (stops both if either exits)
-	@uv run --no-sync --project backend/api uvicorn app.main:app --app-dir backend/api --host 0.0.0.0 --port 8000 --reload & \
+	@uv run --no-sync --project apps/api uvicorn app.main:app --app-dir apps/api --host 0.0.0.0 --port 8000 --reload & \
 	api=$$!; \
 	pnpm dev & \
 	web=$$!; \
@@ -148,13 +150,13 @@ db-clear-products: db-migrate ## Delete all products + competitor listings from 
 	DEPLOYMENT_ENV=development $(PY_SCRIPT)clear_products.py
 
 # ─── DATABASE: STAGING ────────────────────────────────────
-db-sync-dev-to-staging: ## Upsert dev data into staging Neon, then fill demo competitor prices (reads backend/api/.env.staging)
-	@test -f $(STAGING_ENV_FILE) || { echo "backend/api/.env.staging is required" >&2; exit 1; }
+db-sync-dev-to-staging: ## Upsert dev data into staging Neon, then fill demo competitor prices (reads apps/api/.env.staging)
+	@test -f $(STAGING_ENV_FILE) || { echo "apps/api/.env.staging is required" >&2; exit 1; }
 	DEPLOYMENT_ENV=staging $(UV_STAGING_PY)sync_dev_to_prod.py $(if $(filter 1,$(YES)),--yes,) $(if $(filter 1,$(FULL)),--mirror,)
 	DEPLOYMENT_ENV=staging $(UV_STAGING_PY)seed_demo_competitors.py --staging
 
-db-seed-demo-staging: ## Fill staging Neon with demo competitor prices (reads backend/api/.env.staging)
-	@test -f $(STAGING_ENV_FILE) || { echo "backend/api/.env.staging is required" >&2; exit 1; }
+db-seed-demo-staging: ## Fill staging Neon with demo competitor prices (reads apps/api/.env.staging)
+	@test -f $(STAGING_ENV_FILE) || { echo "apps/api/.env.staging is required" >&2; exit 1; }
 	DEPLOYMENT_ENV=staging $(UV_STAGING_PY)seed_demo_competitors.py --staging
 
 # ─── ALIASES (STAGING SYNC) ───────────────────────────────
@@ -162,8 +164,8 @@ sync-dev-to-staging sync-staging dev-to-staging: db-sync-dev-to-staging ## Alias
 
 # ─── DATABASE: VALIDATE (NO DB NEEDED) ───────────────────
 db-validate: ## Validate migrations offline: single head + SQL renders cleanly
-	cd backend/api && uv run --no-sync alembic heads
-	cd backend/api && uv run --no-sync alembic upgrade head --sql > /dev/null
+	cd apps/api && uv run --no-sync alembic heads
+	cd apps/api && uv run --no-sync alembic upgrade head --sql > /dev/null
 	@echo "migrations validate: single head, offline SQL OK"
 
 # ─── DOCTOR ───────────────────────────────────────────────
@@ -214,7 +216,7 @@ doctor: ## @user Check the local stack or the Production host (DOCTOR_ENV=develo
 				report 'prod env' fix "missing keys:$$missing in $$env_file"; \
 			fi; \
 		else \
-			report 'prod env' fix "$$env_file missing — copy deploy/production.env.example and set real values"; \
+			report 'prod env' fix "$$env_file missing — copy infra/deploy/production.env.example and set real values"; \
 		fi; \
 		secret_dir="$${CHARSOOQ_SECRETS_DIR:-$(strip $(CHARSOOQ_SECRETS_DIR))}"; \
 		if [ -d "$$secret_dir" ]; then \
@@ -266,7 +268,7 @@ doctor: ## @user Check the local stack or the Production host (DOCTOR_ENV=develo
 			else \
 				report images fix "not digest-pinned:$$unpinned"; \
 			fi; \
-			if $(COMPOSE_PROD) run --rm --no-deps migrate python backend/api/scripts/migrate.py --check >/dev/null 2>&1; then \
+			if $(COMPOSE_PROD) run --rm --no-deps migrate python apps/api/scripts/migrate.py --check >/dev/null 2>&1; then \
 				report migrations ok 'database at head — checked with the migration credential'; \
 			else \
 				report migrations fix 'migration head check failed — run make prod-deploy'; \
@@ -287,13 +289,13 @@ doctor: ## @user Check the local stack or the Production host (DOCTOR_ENV=develo
 			fi; \
 		fi; \
 	else \
-		printf '%sTOOLCHAIN (pins: .node-version, .python-version, package.json)%s\n' "$$g" "$$r"; \
+		printf '%sTOOLCHAIN (pins: package.json engines, pyproject requires-python, CI env)%s\n' "$$g" "$$r"; \
 	node_v=$$(node --version 2>/dev/null || true); \
 	node_plain=$${node_v#v}; \
 	if [ -n "$$node_v" ] && [ "$$(printf '%s\n' 22 "$$node_plain" | sort -V | head -n 1)" = 22 ]; then \
-		report node ok "$$node_v — need 22+ (.node-version)"; \
+		report node ok "$$node_v — need 22+ (package.json engines)"; \
 	else \
-		report node fix "$${node_v:-not found} — install Node 22+ (.node-version)"; \
+		report node fix "$${node_v:-not found} — install Node 22+ (package.json engines)"; \
 	fi; \
 	pnpm_v=$$(pnpm --version 2>/dev/null || true); \
 	if [ -n "$$pnpm_v" ]; then \
@@ -304,9 +306,9 @@ doctor: ## @user Check the local stack or the Production host (DOCTOR_ENV=develo
 	py_v=$$(python3 --version 2>/dev/null || true); \
 	py_plain=$${py_v#Python }; \
 	if [ -n "$$py_v" ] && [ "$$(printf '%s\n' 3.12 "$$py_plain" | sort -V | head -n 1)" = 3.12 ]; then \
-		report python ok "$$py_plain — need 3.12 (.python-version)"; \
+		report python ok "$$py_plain — need 3.12 (pyproject requires-python)"; \
 	else \
-		report python fix "$${py_plain:-not found} — install Python 3.12 (.python-version)"; \
+		report python fix "$${py_plain:-not found} — install Python 3.12 (pyproject requires-python)"; \
 	fi; \
 	uv_v=$$(uv --version 2>/dev/null | awk '{print $$2}'); \
 	if [ -n "$$uv_v" ]; then \
@@ -315,10 +317,10 @@ doctor: ## @user Check the local stack or the Production host (DOCTOR_ENV=develo
 		report uv fix "not found — install uv (see README)"; \
 	fi; \
 	printf '\n%sLOCAL CONFIG%s\n' "$$g" "$$r"; \
-	if [ -f backend/api/.env.local ]; then \
-		report 'API env' ok 'backend/api/.env.local — API settings present'; \
+	if [ -f apps/api/.env.local ]; then \
+		report 'API env' ok 'apps/api/.env.local — API settings present'; \
 	else \
-		report 'API env' fix 'missing — cp backend/api/.env.example backend/api/.env.local'; \
+		report 'API env' fix 'missing — cp apps/api/.env.example apps/api/.env.local'; \
 	fi; \
 	if [ -f apps/web/.env.local ]; then \
 		report 'web env' ok 'apps/web/.env.local — web settings present'; \
@@ -339,7 +341,7 @@ doctor: ## @user Check the local stack or the Production host (DOCTOR_ENV=develo
 		report postgres fix "$${pg_health:-not running} — run make db-up (port $(strip $(DB_PORT)))"; \
 	fi; \
 	printf '\n%sMIGRATIONS%s\n' "$$g" "$$r"; \
-	if heads=$$(cd backend/api && uv run --no-sync alembic heads 2>&1); then \
+	if heads=$$(cd apps/api && uv run --no-sync alembic heads 2>&1); then \
 		report alembic ok "$$heads — apply pending migrations with make db-migrate"; \
 	else \
 		report alembic fix 'cannot read heads — run make install, then make db-migrate'; \
@@ -422,8 +424,9 @@ PROD_BUILD_ENV = \
 	CHARSOOQ_BUILD_VERSION=$(PROD_BUILD_VERSION) \
 	CHARSOOQ_BUILD_SOURCE=$(PROD_BUILD_SOURCE)
 
-prod-config: ## Validate the production compose file (no secrets needed)
+prod-config: ## Validate the production compose files (no secrets needed)
 	$(PROD_STRUCTURAL_ENV) $(COMPOSE_PROD) config --quiet
+	$(PROD_STRUCTURAL_ENV) $(COMPOSE_PROD_BUILD) config --quiet
 	@echo "production compose structure valid (documentation values only)"
 
 # Offline certificate validation. Reads local files only: no network, no key
@@ -434,7 +437,7 @@ tls-validate: ## Validate a certificate/key pair offline (CERT= KEY= HOST= [CA_F
 		echo "usage: make tls-validate CERT=<fullchain.pem> KEY=<privkey.pem> HOST=<name-or-ip> [CA_FILE=<root.crt>] [MIN_DAYS=30]"; \
 		exit 2; \
 	}
-	python3 deploy/tls/validate_certificate.py --cert "$(CERT)" --key "$(KEY)" --host "$(HOST)" \
+	python3 infra/deploy/tls/validate_certificate.py --cert "$(CERT)" --key "$(KEY)" --host "$(HOST)" \
 		$(if $(CA_FILE),--ca-file "$(CA_FILE)") $(if $(MIN_DAYS),--min-remaining-days "$(MIN_DAYS)")
 
 # Stages the pair under versions/<stamp>, validates it, then switches the single
@@ -448,7 +451,7 @@ tls-activate: ## Validate and atomically activate a certificate pair (CERT= KEY=
 	if [ -n "$(STAMP)" ]; then set -- "$$@" --stamp "$(STAMP)"; fi; \
 	if [ -n "$(CA_FILE)" ]; then set -- "$$@" --ca-file "$(CA_FILE)"; fi; \
 	if [ -n "$(MIN_DAYS)" ]; then set -- "$$@" --min-remaining-days "$(MIN_DAYS)"; fi; \
-	python3 deploy/tls/activate_certificate.py \
+	python3 infra/deploy/tls/activate_certificate.py \
 		--tls-dir "$(strip $(CHARSOOQ_TLS_DIR))" \
 		--cert "$(CERT)" --key "$(KEY)" --host "$(HOST)" "$$@"
 
@@ -459,7 +462,7 @@ tls-rollback: ## Atomically point current back to a kept version (STAMP= HOST= [
 	}
 	@set --; \
 	if [ -n "$(CA_FILE)" ]; then set -- "$$@" --ca-file "$(CA_FILE)"; fi; \
-	python3 deploy/tls/activate_certificate.py \
+	python3 infra/deploy/tls/activate_certificate.py \
 		--tls-dir "$(strip $(CHARSOOQ_TLS_DIR))" \
 		--rollback-to "$(STAMP)" --host "$(HOST)" "$$@"
 
@@ -483,15 +486,15 @@ prod-caddy-validate: ## Validate the Caddyfile in the pinned Caddy image (needs 
 prod-build: ## Build production API and web images from this commit (host-build fallback)
 	# The deployment values are documentation placeholders: Compose interpolates
 	# the whole file before building, and none of them affect the image bytes.
-	$(PROD_DEPLOYMENT_ENV) $(PROD_BUILD_ENV) $(COMPOSE_PROD) build
+	$(PROD_DEPLOYMENT_ENV) $(PROD_BUILD_ENV) $(COMPOSE_PROD_BUILD) build
 	@echo "built chaharsooq-api:$(PROD_BUILD_TAG) and chaharsooq-web:$(PROD_BUILD_TAG) from $(PROD_BUILD_REVISION)"
 
 # One command to deploy on the server. Set SSH_HOST to run remotely; otherwise
 # run it directly on the host. VERSION defaults to the newest published release.
 ifeq ($(strip $(SSH_HOST)),)
-PROD_DEPLOY_CMD = ./deploy/scripts/deploy.sh "$(VERSION)"
+PROD_DEPLOY_CMD = ./infra/deploy/scripts/deploy.sh "$(VERSION)"
 else
-PROD_DEPLOY_CMD = ssh $(SSH_HOST) 'cd $(strip $(PROD_REMOTE_DIR)) && ./deploy/scripts/deploy.sh "$(VERSION)"'
+PROD_DEPLOY_CMD = ssh $(SSH_HOST) 'cd $(strip $(PROD_REMOTE_DIR)) && ./infra/deploy/scripts/deploy.sh "$(VERSION)"'
 endif
 
 # Stream the deploy transcript through the shared palette. pipefail keeps the
@@ -524,8 +527,8 @@ prod-deploy: ## Deploy the newest GitHub Release on the server [VERSION=…] [SS
 # Install/start/stop the outbound-only release-polling agent on the host (ADR 033).
 # The timer calls deploy.sh; it never runs a CI workflow on the host.
 prod-watch-install: ## Install and enable the 5-minute auto-deploy timer on the server
-	@sed 's|/opt/charsooq|$(CURDIR)|g' deploy/systemd/charsooq-release-watch.service > /tmp/charsooq-release-watch.service
-	@cp deploy/systemd/charsooq-release-watch.timer /tmp/charsooq-release-watch.timer
+	@sed 's|/opt/charsooq|$(CURDIR)|g' infra/deploy/systemd/charsooq-release-watch.service > /tmp/charsooq-release-watch.service
+	@cp infra/deploy/systemd/charsooq-release-watch.timer /tmp/charsooq-release-watch.timer
 	sudo install -m 0644 /tmp/charsooq-release-watch.service /etc/systemd/system/
 	sudo install -m 0644 /tmp/charsooq-release-watch.timer /etc/systemd/system/
 	sudo systemctl daemon-reload
@@ -579,7 +582,7 @@ prod-deploy-simulate: ## Preview prod-deploy output locally (SIMULATION, no serv
 	field 'Services' 'db=healthy api=healthy web=healthy caddy=running'; \
 	field 'Probes' '/api/v1/health ok  /api/v1/ready ok  /login ok'; \
 	field 'Duration' '42s'; \
-	field 'Rollback' './deploy/scripts/deploy.sh v1.2.2'; \
+	field 'Rollback' './infra/deploy/scripts/deploy.sh v1.2.2'; \
 	printf '\n%s[deploy] All services are up and every health probe passed on charsooq.example.test.%s\n' "$$g" "$$r"; \
 	printf '%s[deploy] deployment complete (1.2.3)%s\n' "$$g" "$$r"; \
 	printf '%s[deploy] ── SIMULATION COMPLETE — nothing was deployed ──────────%s\n' "$$bl" "$$r"
@@ -602,7 +605,7 @@ prod-migrate: ## Run the production migration runner once (needs real secrets)
 	$(COMPOSE_PROD) run --rm migrate
 
 prod-bootstrap-owner: ## Run the explicit production owner bootstrap once (needs real secrets)
-	$(COMPOSE_PROD) run --rm api python backend/api/scripts/bootstrap_owner.py
+	$(COMPOSE_PROD) run --rm api python apps/api/scripts/bootstrap_owner.py
 
 prod-up: ## Start production services from released images (needs real secrets)
 	$(COMPOSE_PROD) up -d --no-build
@@ -624,8 +627,8 @@ prod-down: ## Stop production services (keeps volumes and data)
 	$(COMPOSE_PROD) down
 
 # ─── DEPLOY ───────────────────────────────────────────────
-deploy-api: ## Deploy backend API to FastAPI Cloud (run from backend/api)
-	cd backend/api && uvx --with 'fastapi[standard]' fastapi deploy
+deploy-api: ## Deploy backend API to FastAPI Cloud (run from apps/api)
+	cd apps/api && uvx --with 'fastapi[standard]' fastapi deploy
 
 # ─── QUALITY / CHECKS ─────────────────────────────────────
 format: ## @user Format frontend and backend source files in place
@@ -644,14 +647,14 @@ typecheck: ## Run frontend typecheck and backend pyright
 
 test: ## @user Run frontend and backend tests
 	pnpm test
-	# Run from backend/api so pytest reads its pyproject (testpaths, coverage gate).
-	cd backend/api && uv run --no-sync pytest -q
+	# Run from apps/api so pytest reads its pyproject (testpaths, coverage gate).
+	cd apps/api && uv run --no-sync pytest -q
 
 test-e2e: build ## Run Playwright e2e against the production build
 	pnpm --filter web test:e2e
 
-openapi-check: ## Fail if backend/api/openapi.json is stale (read-only, no DB needed)
-	$(UV_RUN) python backend/api/scripts/check_openapi_fresh.py
+openapi-check: ## Fail if apps/api/openapi.json is stale (read-only, no DB needed)
+	$(UV_RUN) python apps/api/scripts/check_openapi_fresh.py
 
 build: ## Build web app for production
 	pnpm --filter web build

@@ -1,0 +1,34 @@
+# Build-only overlay for compose.production.yml.
+#
+# The deploy path runs released, digest-pinned images and never builds on the
+# host. This overlay exists only for `make prod-build`, the recorded host-build
+# fallback (ADR 015); keep it out of deploy.sh. `make prod-config` validates it
+# structurally, but no deploy or run target ever uses it. Use both files:
+#
+#   docker compose -f compose.production.yml -f compose.production.build.yml build
+#
+# The base file remains the single entry point for deploy; prod-config validates
+# both files, and this overlay inherits the project name from the base.
+
+# OCI metadata for a locally built image, filled by `make prod-build` from the
+# checkout so even the fallback carries the commit it came from.
+x-build-args: &build-args
+  VCS_REF: ${CHARSOOQ_BUILD_REVISION:-unknown}
+  BUILD_DATE: ${CHARSOOQ_BUILD_DATE:-unknown}
+  VERSION: ${CHARSOOQ_BUILD_VERSION:-unknown}
+  SOURCE: ${CHARSOOQ_BUILD_SOURCE:-unknown}
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: infra/docker/api/Dockerfile
+      args: *build-args
+
+  web:
+    build:
+      context: .
+      dockerfile: infra/docker/web/Dockerfile
+      args:
+        <<: *build-args
+        API_URL_INTERNAL: http://api:8000

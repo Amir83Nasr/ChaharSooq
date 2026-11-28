@@ -27,14 +27,14 @@ x-api-image: &api-image
   image: chaharsooq-api:dev
   build:
     context: .
-    dockerfile: Dockerfile.api
+    dockerfile: infra/docker/api/Dockerfile
     target: api-dev
   # The image supplies the locked virtualenv and tools; these mounts supply
   # the live source, so both `api` and `migrate` see local edits immediately.
   volumes:
-    - ./backend/api/app:/srv/api/backend/api/app
-    - ./backend/api/migrations:/srv/api/backend/api/migrations
-    - ./backend/api/scripts:/srv/api/backend/api/scripts
+    - ./apps/api/app:/srv/api/apps/api/app
+    - ./apps/api/migrations:/srv/api/apps/api/migrations
+    - ./apps/api/scripts:/srv/api/apps/api/scripts
     - backups:/var/backups/charsooq
 
 services:
@@ -73,7 +73,7 @@ services:
   migrate:
     <<: *api-image
     profiles: ["tools"]
-    command: ["python", "backend/api/scripts/migrate.py"]
+    command: ["python", "apps/api/scripts/migrate.py"]
     environment: *api-env
     restart: "no"
     depends_on:
@@ -113,7 +113,7 @@ services:
     image: chaharsooq-web:dev
     build:
       context: .
-      dockerfile: Dockerfile.web
+      dockerfile: infra/docker/web/Dockerfile
       target: web-dev
     restart: unless-stopped
     environment:

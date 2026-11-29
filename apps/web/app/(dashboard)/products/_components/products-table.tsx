@@ -219,10 +219,12 @@ export function ProductTableSkeleton({
       {/* The skeleton keeps the data table's column widths so the layout does
           not shift when the rows arrive. On narrower viewports that makes the
           table wider than the card; clip the overflow instead of turning the
-          placeholder into a horizontally scrollable region. */}
+          placeholder into a horizontally scrollable region. Use `hidden` rather
+          than `clip`: `overflow: clip` ignores the container's border-radius,
+          so the header background would square off the rounded corners. */}
       <Table
         className="table-fixed"
-        containerClassName="overflow-x-clip"
+        containerClassName="overflow-x-hidden"
         style={{ minWidth: productTableMinWidth(columns) }}
       >
         <ProductsTableHead columns={columns} />
@@ -246,6 +248,12 @@ export function ProductTableSkeleton({
     </div>
   )
 }
+
+// Pinned marker painted on the first cell instead of the row: a collapsed
+// `border-s` on <tr> widens the table by half the border and leaves a sliver
+// of gap beside the header. The pseudo-element is paint-only and logical.
+const PINNED_ROW_CLASS =
+  "[&>td:first-child]:relative [&>td:first-child]:before:absolute [&>td:first-child]:before:inset-y-0 [&>td:first-child]:before:start-0 [&>td:first-child]:before:w-[3px] [&>td:first-child]:before:bg-primary [&>td:first-child]:before:content-['']"
 
 // Zero-height-tolerant spacer for windowed rows (see useWindowedRows).
 function SpacerRow({ height, colSpan }: { height: number; colSpan: number }) {
@@ -392,7 +400,7 @@ export const ProductsTable = memo(function ProductsTable(props: TableProps) {
                 ref={observeRow(entryIndex)}
                 className={cn(
                   "cursor-pointer",
-                  item.pinned && "!border-s-[3px] !border-s-primary"
+                  item.pinned && PINNED_ROW_CLASS
                 )}
                 onClick={() => onSelect(item)}
                 onKeyDown={(e) => {

@@ -21,7 +21,7 @@ Requires OpenSSL 3.x on ``PATH`` (Ubuntu 22.04+ and current macOS Homebrew).
 
 Usage::
 
-    deploy/tls/validate_certificate.py \\
+    infra/deploy/tls/validate_certificate.py \\
         --cert /etc/charsooq/tls/current/fullchain.pem \\
         --key /etc/charsooq/tls/current/privkey.pem \\
         --host charsooq.example.test \\

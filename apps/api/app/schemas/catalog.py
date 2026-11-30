@@ -57,7 +57,15 @@ class ProductOut(BaseModel):
     )
     name: str
     sku: str
-    price: float = Field(description="Unit price in Toman.")
+    price: float = Field(description="Unit price in Toman, including the value-added tax.")
+    price_without_vat: float = Field(description="Unit price in Toman before the value-added tax.")
+    vat_percent: float = Field(
+        default=0,
+        description=(
+            "Value-added tax percent from Parsina (`extra`); 0 when the "
+            "product has no value-added tax."
+        ),
+    )
     stock: float = Field(description="Available quantity.")
     main_group_name: str | None = Field(default=None, description="Raw Parsina group name.")
     top_group: TopGroup | None = Field(

@@ -352,11 +352,24 @@ export function ProductDetailDialog(props: {
                     ·
                   </span>
                   <span>
+                    قیمت بدون ارزش افزوده:{" "}
+                    <Price value={product.price_without_vat} />
+                  </span>
+                  <span aria-hidden="true" className="text-border">
+                    ·
+                  </span>
+                  <span>
                     قیمت فعلی:{" "}
                     <Price
                       value={product.price}
                       className="font-medium text-foreground"
                     />
+                  </span>
+                  <span aria-hidden="true" className="text-border">
+                    ·
+                  </span>
+                  <span>
+                    ارزش افزوده: <PersianNumber value={product.vat_percent} />٪
                   </span>
                 </>
               ) : null}

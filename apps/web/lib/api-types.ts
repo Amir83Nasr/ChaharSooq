@@ -24,7 +24,12 @@ export interface ProductOut {
   /** True when the owner pinned this product for later revisits. */
   pinned: boolean
   sku: string
+  /** Unit price in Toman, already including the value-added tax. */
   price: number
+  /** Unit price in Toman before the value-added tax. */
+  price_without_vat: number
+  /** Value-added tax percent; 0 when the product carries none. */
+  vat_percent: number
   stock: number
   main_group_name: string | null
   top_group: TopGroup | null

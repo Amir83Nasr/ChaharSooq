@@ -186,7 +186,7 @@ def test_json_fixture_uses_real_unit_titles_and_all_prices(tmp_path: Path) -> No
 
 @pytest.mark.skipif(not _PRODUCTS_FIXTURE.exists(), reason="local Parsina JSON fixture not present")
 def test_real_parsina_fixture_prices_are_stored_in_toman(session: Session) -> None:
-    """The saved Rial dump goes through the same ÷10 boundary as the live API."""
+    """The saved Rial dump goes through the live rial → toman boundary."""
     source = CsvCommoditySource(_PRODUCTS_FIXTURE)
     rows, _total, _units = source.fetch()
     raw = next(row for row in rows if row.get("goodId") == 3)
@@ -194,7 +194,11 @@ def test_real_parsina_fixture_prices_are_stored_in_toman(session: Session) -> No
     ProductSyncService(session, source=source).run()
 
     product = session.execute(select(Product).where(Product.external_id == 3)).scalar_one()
-    assert Decimal(str(raw["salePrice"])) / 10 == product.price
+    sale_rial = Decimal(str(raw["salePrice"]))
+    vat = Decimal(str(raw.get("extra") or 0))
+    vat_multiplier = Decimal("1") + vat / 100
+    assert sale_rial * vat_multiplier / 10 == product.price
+    assert sale_rial / 10 == product.price_without_vat
     assert Decimal(str(raw["buyPrice"])) / 10 == product.buy_price
     assert Decimal(str(raw["salePackPrice"])) / 10 == product.sale_pack_price
     assert Decimal(str(raw["saleBoxPrice"])) / 10 == product.sale_box_price

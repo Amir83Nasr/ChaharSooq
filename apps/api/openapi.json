@@ -6368,7 +6368,18 @@
           "price": {
             "type": "number",
             "title": "Price",
-            "description": "Unit price in Toman."
+            "description": "Unit price in Toman, including the value-added tax."
+          },
+          "price_without_vat": {
+            "type": "number",
+            "title": "Price Without Vat",
+            "description": "Unit price in Toman before the value-added tax."
+          },
+          "vat_percent": {
+            "type": "number",
+            "title": "Vat Percent",
+            "description": "Value-added tax percent from Parsina (`extra`); 0 when the product has no value-added tax.",
+            "default": 0
           },
           "stock": {
             "type": "number",
@@ -6517,6 +6528,7 @@
           "name",
           "sku",
           "price",
+          "price_without_vat",
           "stock",
           "created_at"
         ],

@@ -290,7 +290,11 @@ def test_sync_converts_all_parsina_prices_from_rials_to_toman(session: Session) 
 
 
 def test_sync_keeps_parsina_percentages_unconverted(session: Session) -> None:
-    """Parsina discount/extra are percentages, not Rial amounts."""
+    """Parsina discount/extra are percentages, not Rial amounts.
+
+    `extra` is also the value-added tax, so it scales the stored price while
+    remaining stored as the untouched percentage.
+    """
     good = _good(1, "A-1", "کالا", sale=26316000)
     good.update({"discount": 12.5, "extra": 3})
     _service(session, FakeParsina(_goods(good))).run()
@@ -298,6 +302,37 @@ def test_sync_keeps_parsina_percentages_unconverted(session: Session) -> None:
     product = session.execute(select(Product)).scalar_one()
     assert product.discount == Decimal("12.5")
     assert product.extra == Decimal("3")
+    # 26,316,000 Rial × 1.03 ÷ 10 = 2,710,548 Toman.
+    assert product.price == Decimal("2710548")
+    assert product.price_without_vat == Decimal("2631600")
+
+
+def test_sync_applies_value_added_percent_to_the_retail_price(session: Session) -> None:
+    good = _good(1, "A-1", "کالا", sale=1_000_000)
+    good["extra"] = 10
+    _service(session, FakeParsina(_goods(good))).run()
+
+    product = session.execute(select(Product)).scalar_one()
+    # 1,000,000 Rial × 1.10 ÷ 10 = 110,000 Toman.
+    assert product.price == Decimal("110000")
+    assert product.price_without_vat == Decimal("100000")
+    assert product.vat_percent == Decimal("10")
+
+
+def test_sync_leaves_price_untouched_without_value_added_percent(session: Session) -> None:
+    zero = _good(1, "A-1", "بدون ارزش افزوده", sale=1_000_000)
+    zero["extra"] = 0
+    missing = _good(2, "A-2", "بدون درصد", sale=2_000_000)
+    missing["extra"] = None
+    _service(session, FakeParsina(_goods(zero, missing))).run()
+
+    products = {p.external_id: p for p in session.execute(select(Product)).scalars().all()}
+    assert products[1].price == Decimal("100000")
+    assert products[1].price_without_vat == Decimal("100000")
+    assert products[1].vat_percent == Decimal("0")
+    assert products[2].price == Decimal("200000")
+    assert products[2].price_without_vat == Decimal("200000")
+    assert products[2].vat_percent == Decimal("0")
 
 
 def test_sync_keeps_missing_and_zero_prices_without_rescaling(session: Session) -> None:

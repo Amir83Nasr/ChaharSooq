@@ -1,7 +1,7 @@
 """Catalog models — categories + products (machine values, Parsina-synced)."""
 
 from datetime import datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import TYPE_CHECKING
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, Numeric, String
@@ -150,3 +150,16 @@ class Product(Base):
     def top_group(self) -> TopGroup | None:
         """Derived catalog section; no DB column — see `app.core.top_groups`."""
         return top_group_of(self.main_group_name, self.main_group_id)
+
+    @property
+    def vat_percent(self) -> Decimal:
+        """Value-added tax percent (Parsina `extra`); 0 when unset."""
+        return self.extra if self.extra is not None else Decimal("0")
+
+    @property
+    def price_without_vat(self) -> Decimal:
+        """Stored retail price with the value-added tax removed, in Toman."""
+        if self.extra is None or self.extra <= 0:
+            return self.price
+        multiplier = Decimal("1") + self.extra / Decimal("100")
+        return (self.price / multiplier).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)

@@ -88,6 +88,30 @@ def _toman(value: Decimal | None) -> Decimal | None:
     return value / RIALS_PER_TOMAN
 
 
+def _vat_multiplier(percent: Decimal | None) -> Decimal:
+    """Multiplier for a value-added percentage; missing/zero means no tax.
+
+    Parsina's `extra` column carries the value-added percentage (the only
+    percentage the live catalog populates, 0 or 10). A missing or non-positive
+    value must leave prices unchanged rather than produce a negative price.
+    """
+    if percent is None or percent <= 0:
+        return Decimal("1")
+    return Decimal("1") + percent / Decimal("100")
+
+
+def _retail_price_toman(row: CommodityRow) -> Decimal | None:
+    """VAT-inclusive retail price: `salePrice × (1 + extra/100)` in toman.
+
+    Parsina sends the price in rials, so the whole amount is scaled by the VAT
+    multiplier first and converted to toman once — the single rial → toman
+    boundary for catalog prices.
+    """
+    if row.sale_price is None:
+        return None
+    return row.sale_price * _vat_multiplier(row.extra) / RIALS_PER_TOMAN
+
+
 def _stock(row: CommodityRow) -> Decimal:
     return row.remain if row.remain is not None else (row.ware_remain or Decimal("0"))
 
@@ -259,7 +283,9 @@ class ProductSyncService:
         # Parsina price fields are rials; every stored price field is toman.
         product.name = row.good_name
         product.sku = row.good_code
-        product.price = _money(_toman(row.sale_price))
+        # The stored price is what customers pay: Parsina's salePrice plus the
+        # value-added percentage (0 when unset), already in toman.
+        product.price = _money(_retail_price_toman(row))
         product.stock = _stock(row)
         product.main_group_id = row.main_group
         product.sub_group_id = row.sub_group

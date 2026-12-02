@@ -40,7 +40,10 @@ must never contain secret values, private keys, or certificates.
   differ, and prints the ADR 028 cutover commands when a major bump is pending. A
   specific version tag or two explicit digests are also accepted. It prints
   numbered progress and a final health/status summary, is fail-closed, and never
-  reads a secret value or removes a volume, database, or image.
+  reads a secret value or removes a volume or database. After the health gate it
+  tags the pulled images with the release version and removes older local
+  API/web image references; registry tags are untouched, so rollback still
+  pulls the previous digest ([ADR 043](../../docs/adr/043-host-image-tagging-and-retention.md)).
 - `scripts/pg_upgrade_drill.sh` — rehearses the 18 → 19 logical upgrade against
   throwaway containers and volumes only, using a full administrative-role dump
   supplied by the operator. It compares version, data directory, migration

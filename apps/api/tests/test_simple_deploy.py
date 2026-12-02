@@ -120,6 +120,7 @@ def _fake_bin(
     cluster_major: str = "19",
     db_image: str = "postgres:19.0-trixie",
     api_state: str = "healthy",
+    local_images: tuple[str, ...] = (),
 ) -> tuple[Path, Path]:
     """Install fake docker/curl. The docker fake answers digest lookups, OCI
     label reads, container state, the cluster-version guard, and the migration
@@ -134,6 +135,22 @@ def _fake_bin(
     release = release_json if release_json is not None else _release_json()
     check_message = CHECK_PENDING if migration_pending else CHECK_AT_HEAD
     compose_json = json.dumps({"services": {"db": {"image": db_image}}})
+    image_lines: list[str] = []
+    if local_images:
+
+        def quoted(references: list[str]) -> str:
+            return " ".join(f'"{reference}"' for reference in references)
+
+        api_refs = [ref for ref in local_images if "chaharsooq-api" in ref]
+        web_refs = [ref for ref in local_images if "chaharsooq-web" in ref]
+        image_lines = [
+            '  *"image ls"*)',
+            '    case "$*" in',
+            f'      *chaharsooq-api*) printf "%s\\n" {quoted(api_refs)} ;;',
+            f'      *) printf "%s\\n" {quoted(web_refs)} ;;',
+            "    esac",
+            "    ;;",
+        ]
 
     def label_json(version: str, revision: str) -> str:
         labels = {
@@ -181,6 +198,7 @@ def _fake_bin(
                 "        ;;",
                 "    esac",
                 "    ;;",
+                *image_lines,
                 '  *"migrate.py --check"*)',
                 check_branch,
                 "    ;;",
@@ -697,3 +715,48 @@ def test_rollback_tag_is_normalized_when_the_label_already_has_the_v_prefix(
     assert result.returncode == 0, result.stderr + result.stdout
     assert "./infra/deploy/scripts/deploy.sh v1.2.2" in result.stdout
     assert "vv1.2.2" not in result.stdout
+
+
+def test_the_deployed_images_are_tagged_and_older_local_images_are_removed(
+    tmp_path: Path,
+) -> None:
+    env = _fixture(tmp_path)
+    docker_log, _ = _fake_bin(
+        tmp_path,
+        env,
+        local_images=(
+            "ghcr.io/example/chaharsooq-api:1.2.3",
+            "ghcr.io/example/chaharsooq-api:1.2.2",
+            "ghcr.io/example/chaharsooq-web:1.2.1",
+        ),
+    )
+
+    result = _run([], env)
+
+    assert result.returncode == 0, result.stderr + result.stdout
+    commands = docker_log.read_text().splitlines()
+    digest = "sha256:" + "1" * 64
+    assert (
+        f"tag ghcr.io/example/chaharsooq-api@{digest} ghcr.io/example/chaharsooq-api:1.2.3"
+    ) in commands
+    assert (
+        f"tag ghcr.io/example/chaharsooq-web@{digest} ghcr.io/example/chaharsooq-web:1.2.3"
+    ) in commands
+    assert "rmi ghcr.io/example/chaharsooq-api:1.2.2" in commands
+    assert "rmi ghcr.io/example/chaharsooq-web:1.2.1" in commands
+    assert "rmi ghcr.io/example/chaharsooq-api:1.2.3" not in commands
+    assert "image prune -f --filter label=org.opencontainers.image.version" in "\n".join(commands)
+
+    pull = next(index for index, line in enumerate(commands) if "pull api web" in line)
+    tag = next(
+        index
+        for index, line in enumerate(commands)
+        if line.startswith("tag ") and "chaharsooq-api" in line
+    )
+    up = next(
+        index for index, line in enumerate(commands) if "up -d --no-build --remove-orphans" in line
+    )
+    remove = commands.index("rmi ghcr.io/example/chaharsooq-api:1.2.2")
+    assert pull < tag < up < remove
+    assert "tagged api and web images as 1.2.3" in result.stdout
+    assert "removed local image references older than 1.2.3" in result.stdout

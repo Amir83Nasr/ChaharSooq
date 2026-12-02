@@ -11,8 +11,9 @@
 # its version tag is resolved to two immutable digests, and both images must
 # report that version and the release commit before anything changes. The
 # release is published only after CI verified the images (ADR 019), so this is
-# the single all-or-nothing signal the operator needs. Nothing is removed;
-# rollback is the same command with the previous version tag.
+# the single all-or-nothing signal the operator needs. Only stale local image
+# references are removed; rollback is the same command with the previous version
+# tag, which pulls that digest from the registry again.
 set -euo pipefail
 
 COMPOSE_FILE="${CHARSOOQ_COMPOSE_FILE:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/compose.production.yml}"
@@ -332,6 +333,15 @@ step "Validating the production Compose file"
 step "Pulling the released images"
 "${COMPOSE[@]}" pull api web
 
+# A digest-pinned pull has no tag, so `docker images` would show `none`.
+# Tag the verified release now; older references are removed after the health
+# gate below.
+api_repo="${CHAHARSOQ_API_IMAGE%@*}"
+web_repo="${CHAHARSOQ_WEB_IMAGE%@*}"
+docker tag "$CHAHARSOQ_API_IMAGE" "${api_repo}:${api_version}"
+docker tag "$CHAHARSOQ_WEB_IMAGE" "${web_repo}:${api_version}"
+note "tagged api and web images as ${api_version}"
+
 step "Provisioning database roles"
 "${COMPOSE[@]}" run --rm provision
 
@@ -475,6 +485,23 @@ done
   done
   fail "health verification failed ($service_report); check logs with: make prod-logs"
 }
+
+# Keep only the release just deployed in the local image list. Registry tags
+# stay untouched, so a rollback still resolves and pulls the previous digest.
+# Best effort: a busy image must not fail an otherwise healthy deploy.
+remove_old_release_images() {
+  local repo="$1" keep="$2" ref
+  while IFS= read -r ref; do
+    [ -n "$ref" ] || continue
+    [ "$ref" = "${repo}:${keep}" ] && continue
+    docker rmi "$ref" >/dev/null 2>&1 || note "could not remove ${ref}"
+  done < <(docker image ls --format '{{.Repository}}:{{.Tag}}' \
+    --filter "reference=${repo}" 2>/dev/null || true)
+}
+remove_old_release_images "$api_repo" "$api_version"
+remove_old_release_images "$web_repo" "$api_version"
+docker image prune -f --filter "label=org.opencontainers.image.version" >/dev/null 2>&1 || true
+note "removed local image references older than ${api_version}"
 
 service_report=""
 for index in "${!SERVICES[@]}"; do

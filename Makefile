@@ -632,7 +632,7 @@ deploy-api: ## Deploy backend API to FastAPI Cloud (run from apps/api)
 
 # ─── QUALITY / CHECKS ─────────────────────────────────────
 format: ## @user Format frontend and backend source files in place
-	pnpm exec prettier --write .
+	pnpm exec oxfmt .
 	$(RUFF) format .
 
 lint: ## @user Run frontend lint and backend ruff checks

@@ -5,11 +5,11 @@
 
 | مسیر                                                         | محتوا                                                              |
 | ------------------------------------------------------------ | ------------------------------------------------------------------ |
-| [adr/](adr/)                                                 | تصمیم‌های معماری (Append-only؛ شماره‌ها و ترتیب تغییر نمی‌کنند)    |
-| [integrations/parsina-api.md](integrations/parsina-api.md)   | رونوشت جست‌وجوپذیر قرارداد API پارسینا (PDF مرجع است)              |
+| [adr/](adr/)                                                 | تصمیم‌های معماری (Append-only؛ شماره‌ها و ترتیب تغییر نمی‌کنند)       |
+| [integrations/parsina-api.md](integrations/parsina-api.md)   | رونوشت جست‌وجوپذیر قرارداد API پارسینا (PDF مرجع است)               |
 | [integrations/parsina-api.pdf](integrations/parsina-api.pdf) | قرارداد اصلی پارسینا؛ منبع معتبر                                   |
 | [../infra/deploy/README.md](../infra/deploy/README.md)       | Runbook اجرای Production روی میزبان (Caddy، systemd، TLS، استقرار) |
-| [../README.md](../README.md)                                 | راه‌اندازی، متغیرهای محیطی، پایگاه داده، API، تست و Build          |
+| [../README.md](../README.md)                                 | راه‌اندازی، متغیرهای محیطی، پایگاه داده، API، تست و Build           |
 
 ## قواعد این پوشه
 

@@ -21,7 +21,7 @@ that separation obvious.
   `--reload`, one process, same runtime tools) and `Dockerfile.web` gains `web-dev` (dependency
   layer plus `next dev`). The production stages and release builds are untouched.
 - **Bind-mount source, keep dependencies in the image.** The API mounts `backend/api/{app,
-migrations,scripts}`; the web service mounts the repository at `/app` with anonymous volumes
+  migrations,scripts}`; the web service mounts the repository at `/app` with anonymous volumes
   over each `node_modules` and `.next`, so host binaries and host build output never replace the
   image's dependencies. Changes to source appear live without a rebuild.
 - **Build on dependency changes only.** `make docker-up` no longer rebuilds on every start; Compose

@@ -7,7 +7,6 @@ FROM base AS deps
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml turbo.json ./
 COPY apps/web/package.json apps/web/
 COPY packages/ui/package.json packages/ui/
-COPY packages/eslint-config/package.json packages/eslint-config/
 COPY packages/typescript-config/package.json packages/typescript-config/
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
   npm_config_fetch_retries=5 \

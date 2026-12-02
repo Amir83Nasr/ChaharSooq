@@ -21,7 +21,6 @@ import { Price } from "@workspace/ui/persian/price"
 import { PersianNumber } from "@workspace/ui/persian/persian-number"
 import { formatPersianNumber } from "@workspace/ui/lib/number"
 import { cn } from "@workspace/ui/lib/utils"
-import { formatPersianRelativeTime } from "@workspace/ui/lib/relative-time"
 import { Skeleton } from "@workspace/ui/primitives/skeleton"
 import {
   Tooltip,

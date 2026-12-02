@@ -89,10 +89,7 @@ export function ProductsMobileFilters(props: Props) {
               </Button>
             }
           />
-          <DrawerContent
-            aria-label="فیلترهای محصولات"
-            className="max-h-[92dvh]"
-          >
+          <DrawerContent aria-label="فیلترهای محصولات" className="max-h-[92dvh]">
             <DrawerHeader className="text-start">
               <DrawerTitle>فیلترها و مرتب‌سازی</DrawerTitle>
               <DrawerDescription>

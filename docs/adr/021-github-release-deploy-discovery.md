@@ -32,7 +32,7 @@ and the final line did not say what was deployed or which services were healthy.
   a summary of release, commit, host, migration result, container states, health
   endpoints, duration, and the exact rollback command when the previously running
   version is readable. Container state comes from `docker compose ps`/`docker
-inspect`; external probes cover `/api/v1/health`, `/api/v1/ready`, and `/login`.
+  inspect`; external probes cover `/api/v1/health`, `/api/v1/ready`, and `/login`.
   Any failed probe or non-running/non-healthy required container fails the deploy.
 - Before starting the API, `migrate.py --check` compares the recorded Alembic
   revision with the single head using the migration credential, read-only. The

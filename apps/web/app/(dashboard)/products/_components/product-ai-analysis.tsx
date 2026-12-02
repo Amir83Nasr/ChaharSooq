@@ -290,8 +290,8 @@ export function ProductAIAnalysis({
             {!busy && report !== "" ? (
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2">
                 <p className="text-[11px] leading-5 text-muted-foreground">
-                  این گزارش بر پایهٔ دادهٔ همین لحظه است و جای تصمیم نهایی مدیر
-                  را نمی‌گیرد.
+                  این گزارش بر پایهٔ دادهٔ همین لحظه است و جای تصمیم نهایی مدیر را
+                  نمی‌گیرد.
                 </p>
                 {canManage && (saved !== null || done !== null) ? (
                   <Button

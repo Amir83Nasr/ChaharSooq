@@ -37,7 +37,7 @@ export function BackToTop() {
       aria-hidden={!visible}
       tabIndex={visible ? 0 : -1}
       onClick={scrollToTop}
-      className={`inset-e-4 fixed bottom-5 z-40 h-11 gap-2 rounded-full border-border/60 bg-secondary/70 px-3 shadow-md hover:bg-secondary/95 hover:shadow-lg md:px-4 ${
+      className={`fixed inset-e-4 bottom-5 z-40 h-11 gap-2 rounded-full border-border/60 bg-secondary/70 px-3 shadow-md hover:bg-secondary/95 hover:shadow-lg md:px-4 ${
         visible ? "" : "hidden"
       }`}
     >

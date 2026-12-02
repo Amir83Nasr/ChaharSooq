@@ -252,7 +252,7 @@ export function ProductCardexPanel({ productId }: { productId: number }) {
   // product uses the skeleton.
   const refreshing = loading && report !== null
   const periods = report?.periods?.length ? report.periods : FALLBACK_PERIODS
-  const entries: CardexEntry[] = report?.entries ?? []
+  const entries: CardexEntry[] = useMemo(() => report?.entries ?? [], [report])
   const filteredEntries = useMemo(
     () =>
       direction === "all"

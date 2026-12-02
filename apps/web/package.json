@@ -7,8 +7,6 @@
     "dev": "next dev",
     "build": "node scripts/check-vercel-env.mjs && next build",
     "start": "next start",
-    "lint": "eslint --max-warnings=0",
-    "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test"
   },
@@ -27,9 +25,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@workspace/eslint-config": "workspace:^",
     "@workspace/typescript-config": "workspace:*",
-    "eslint": "^10",
     "shadcn": "^4.21.1",
     "typescript": "^5"
   }

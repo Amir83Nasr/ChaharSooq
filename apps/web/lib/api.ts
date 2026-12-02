@@ -106,10 +106,7 @@ async function request<T>(
     })
   } catch (err) {
     if (err instanceof DOMException && err.name === "TimeoutError") {
-      throw new ApiRequestError(
-        0,
-        "پاسخ سرور طول کشید. لطفاً دوباره تلاش کنید."
-      )
+      throw new ApiRequestError(0, "پاسخ سرور طول کشید. لطفاً دوباره تلاش کنید.")
     }
     if (err instanceof DOMException && err.name === "AbortError") throw err
     throw new ApiRequestError(
@@ -200,10 +197,7 @@ async function streamAIRequest(
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") throw err
     if (err instanceof DOMException && err.name === "TimeoutError") {
-      throw new ApiRequestError(
-        0,
-        "پاسخ سرور طول کشید. لطفاً دوباره تلاش کنید."
-      )
+      throw new ApiRequestError(0, "پاسخ سرور طول کشید. لطفاً دوباره تلاش کنید.")
     }
     throw new ApiRequestError(
       0,

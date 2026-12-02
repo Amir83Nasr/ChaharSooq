@@ -208,7 +208,7 @@ export function ProductsToolbar(props: ToolbarProps) {
           className="w-full pe-12 max-md:h-11"
         />
         {minPrice !== "" ? (
-          <TomanGlyph className="inset-e-2.5 pointer-events-none absolute top-1/2 -translate-y-1/2 text-xs text-muted-foreground" />
+          <TomanGlyph className="pointer-events-none absolute inset-e-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground" />
         ) : null}
       </div>
       <div className="relative w-full sm:w-40">
@@ -221,7 +221,7 @@ export function ProductsToolbar(props: ToolbarProps) {
           className="w-full pe-12 max-md:h-11"
         />
         {maxPrice !== "" ? (
-          <TomanGlyph className="inset-e-2.5 pointer-events-none absolute top-1/2 -translate-y-1/2 text-xs text-muted-foreground" />
+          <TomanGlyph className="pointer-events-none absolute inset-e-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground" />
         ) : null}
       </div>
       {hasFilters ? (

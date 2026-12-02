@@ -39,8 +39,8 @@ export function BackupDeleteDialog({
           <ResponsiveDialogDescription>
             {backup ? (
               <>
-                نسخه ثبت‌شده در {formatPersianDateTime(backup.created_at)} و
-                فایل آن برای همیشه حذف می‌شود.
+                نسخه ثبت‌شده در {formatPersianDateTime(backup.created_at)} و فایل
+                آن برای همیشه حذف می‌شود.
               </>
             ) : null}
           </ResponsiveDialogDescription>

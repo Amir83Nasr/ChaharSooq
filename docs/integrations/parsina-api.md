@@ -114,12 +114,12 @@
 
 ## سوابق نگارش و ویرایش
 
-| تاریخ      | شرح                                                                                  |
-| ---------- | ------------------------------------------------------------------------------------ |
-| 03/10/1402 | اطلاعات پایه،دریافتی‌ها و پرداختی‌های خزانه، صدور سند                                |
+| تاریخ      | شرح                                                                                 |
+| ---------- | ----------------------------------------------------------------------------------- |
+| 03/10/1402 | اطلاعات پایه،دریافتی‌ها و پرداختی‌های خزانه، صدور سند                                  |
 | 1402/12/15 | :دریافت نقدaccountnumber بهPayerAccountId سرفصل حساب پرداخت‌کننده تغییر نام پیدا کرد |
-| 27/12/1402 | فاکتور فروش، فاکتور مرجوعی فروش، فاکتور خرید، فاکتور مرجوعی خرید                     |
-| 1403/05/23 | رسید و حواله انبار                                                                   |
+| 27/12/1402 | فاکتور فروش، فاکتور مرجوعی فروش، فاکتور خرید، فاکتور مرجوعی خرید                    |
+| 1403/05/23 | رسید و حواله انبار                                                                  |
 
 <a id="sec-002"></a>
 
@@ -135,7 +135,7 @@ BaseUrl در این سند معادل http://IpAddress:port/Api/V1 است.
 
 | پارامتر    | نوع داده               | توضیحات                                                                                                     |
 | ---------- | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
-| isSuccess  | Boolean                | موفق یا ناموفق بودن عملیات که با مقدار true یا false نمایش داده می‌شود.                                     |
+| isSuccess  | Boolean                | موفق یا ناموفق بودن عملیات که با مقدار true یا false نمایش داده می‌شود.                                      |
 | statusCode | string                 | وضعیت درخواست: Success, ServerError ,BadRequest ,NotFound, ListEmpty , LogicError ,UnAuthorized , NoAccess, |
 | message    | String nullable: true  | پیام فارسی عملیات.                                                                                          |
 | data       | Object nullable: true  | مقدار خروجی درخواست                                                                                         |
@@ -145,14 +145,14 @@ BaseUrl در این سند معادل http://IpAddress:port/Api/V1 است.
 
 کدهای خروجی معمول پس از انجام عملیات:
 
-| کد  | عنوان        | توضیحات                                | مثال                                         |
-| --- | ------------ | -------------------------------------- | -------------------------------------------- |
+| کد  | عنوان        | توضیحات                                | مثال                                        |
+| --- | ------------ | -------------------------------------- | ------------------------------------------- |
 | 400 | Bad Request  | وارد کردن مقدار نادرست                 | وارد کردن مقدار صفر برای قیمت کالا در فاکتور |
-| 401 | Unauthorized | عدم دسترسی                             | عدم ارسال توکن یا توکن منقضی شده             |
-| 403 | Forbidden    | عدم دسترسی                             |                                              |
-| 404 | Not Found    | وارد کردن مقدار ناموجود در پایگاه داده | عدم وجود شخص با شناسه وارد شده               |
+| 401 | Unauthorized | عدم دسترسی                             | عدم ارسال توکن یا توکن منقضی شده            |
+| 403 | Forbidden    | عدم دسترسی                             |                                             |
+| 404 | Not Found    | وارد کردن مقدار ناموجود در پایگاه داده | عدم وجود شخص با شناسه وارد شده              |
 | 409 | Conflict     | وارد کردن مقدار تکراری                 | ثبت کد تکراری جهت ثبت کالا                   |
-| 200 | OK           | انجام عملیات بدون خطا                  | -                                            |
+| 200 | OK           | انجام عملیات بدون خطا                  | -                                           |
 
 <a id="sec-003"></a>
 
@@ -467,15 +467,15 @@ Authorization: Bearer Token
 | پارامتر       | نوع داده | توضیحات                                                            |
 | ------------- | -------- | ------------------------------------------------------------------ |
 | goodId        | integer  | شناسه                                                              |
-| goodCode      | string   | کد کالا                                                            |
-| goodName      | string   | نام کالا                                                           |
+| goodCode      | string   | کد کالا                                                             |
+| goodName      | string   | نام کالا                                                            |
 | mainGroup     | integer  | شناسه گروه اصلی                                                    |
 | subGroup      | integer  | شناسه گروه فرعی                                                    |
 | mainGroupName | string   | عنوان گروه اصلی                                                    |
 | subGroupName  | string   | عنوان گروه فرعی                                                    |
 | countUnit     | integer  | (شناسه واحد شمارش BaseInfo/UnitCount)                              |
 | weight        | decimal  | وزن                                                                |
-| khas          | boolean  | کالای خاص                                                          |
+| khas          | boolean  | کالای خاص                                                           |
 | salePackPrice | decimal  | قیمت بسته                                                          |
 | saleBoxPrice  | decimal  | قیمت کارتن                                                         |
 | usePrice      | decimal  | قیمت مصرف کننده                                                    |
@@ -510,7 +510,7 @@ Authorization: Bearer Token
 | -------- | -------- | -------- | ----------------------------------- |
 | Ware     | Integer  | nullable | شناسه انبار (BaseInfo/GetWares)     |
 | Saletype | Integer  | nullable | شناسه نوع فروش (BaseInfo/SaleTypes) |
-| Id       | Integer  | nullable | شناسه کالا                          |
+| Id       | Integer  | nullable | شناسه کالا                           |
 
 پارامترهای خروجی مشابه پارامترهای خروجی اطلاعات کالاها {{baseUrl}}/Commodity
 
@@ -642,11 +642,11 @@ Authorization: Bearer Token
 | ReceiverBank | string   | صندوق یا بانک دریافت کننده                                        |
 | Date         | string   | تاریخ دریافت مبلغ به شمسی                                         |
 | Price        | integer  | مبلغ دریافتی                                                      |
-| PayerBank    | String   | صندوق/ بانک پرداخت‌کننده                                          |
+| PayerBank    | String   | صندوق/ بانک پرداخت‌کننده                                           |
 | Babat        | string   | بابت                                                              |
-| PersonId     | integer  | ( شخص پرداخت‌کنندهPerson/{id} )                                   |
-| PersonCode   | integer  | کد شخص پرداخت‌کننده                                               |
-| Person       | string   | نام شخص پرداخت‌کننده                                              |
+| PersonId     | integer  | ( شخص پرداخت‌کنندهPerson/{id} )                                    |
+| PersonCode   | integer  | کد شخص پرداخت‌کننده                                                |
+| Person       | string   | نام شخص پرداخت‌کننده                                               |
 | ProjectId    | Integer  | ( شناسه پروژهBaseInfo/Projects )                                  |
 
 <a id="sec-036"></a>
@@ -665,9 +665,9 @@ Authorization: Bearer Token
 | Bank2     | string   | صندوق/حساب دریافت کننده |
 | date      | string   | تاریخ پرداخت            |
 | price     | decimal  | مبلغ                    |
-| Bank1     | String   | بانک پرداخت‌کننده       |
+| Bank1     | String   | بانک پرداخت‌کننده        |
 | babat     | string   | بابت                    |
-| Person    | string   | نام شخص پرداخت‌کننده    |
+| Person    | string   | نام شخص پرداخت‌کننده     |
 | ProjectId | Integer  | شناسه پروژه             |
 | Project   | String   | عنوان پروژه             |
 
@@ -694,15 +694,15 @@ Authorization: Bearer Token
 | --------------- | -------- | ---------------------------------------------- |
 | id              | integer  | شناسه                                          |
 | backnumber      | string   | پشت نمره چک                                    |
-| PayerBank       | string   | عنوان بانک پرداخت‌کننده                        |
+| PayerBank       | string   | عنوان بانک پرداخت‌کننده                         |
 | CheqNumber      | string   | شماره چک                                       |
 | Date            | string   | تاریخ-شمسی                                     |
 | Price           | integer  | مبلغ                                           |
 | Duedate         | string   | تاریخ سررسید-شمسی                              |
 | Babat           | string   | بابت                                           |
 | PayerId         | integer  | شناسه شخص پر( داخت کنندهpersons )              |
-| payerCode       | integer  | کد شخص پرداخت‌کننده                            |
-| payerName       | string   | نام شخص پرداخت‌کننده                           |
+| payerCode       | integer  | کد شخص پرداخت‌کننده                             |
+| payerName       | string   | نام شخص پرداخت‌کننده                            |
 | branch          | string   | شعبه                                           |
 | acccountNumber  | string   | شماره حساب                                     |
 | projectId       | integer  | ( شناسه پروژهBaseinfo/projects )               |
@@ -990,8 +990,8 @@ Authorization: Bearer Token
 | NetTotal             | long     | جمع خالص فاکتور            |
 | Ezafat               | long     | جمع اضافات انتهای فاکتور   |
 | Kosoorat             | long     | جمع کسورات انتهای فاکتور   |
-| TotalLinearAdditions | long     | جمع اضافات خطی کالا        |
-| Totallineardiscounts | long     | جمع کسورات خطی کالا        |
+| TotalLinearAdditions | long     | جمع اضافات خطی کالا         |
+| Totallineardiscounts | long     | جمع کسورات خطی کالا         |
 | SaleTypeId           | int      | نوع فروش                   |
 | WareId               | int      | شناسه انبار                |
 | DraftTypeId          | int      | شناسه نو ع حواله           |
@@ -1039,8 +1039,8 @@ Authorization: Bearer Token
 | NetTotal             | long     | جمع خالص فاکتور            |
 | Ezafat               | long     | جمع اضافات انتهای فاکتور   |
 | Kosoorat             | long     | جمع کسورات انتهای فاکتور   |
-| TotalLinearAdditions | long     | جمع اضافات خطی کالا        |
-| Totallineardiscounts | long     | جمع کسورات خطی کالا        |
+| TotalLinearAdditions | long     | جمع اضافات خطی کالا         |
+| Totallineardiscounts | long     | جمع کسورات خطی کالا         |
 | SaleTypeId           | int      | نوع فروش                   |
 | WareId               | int      | شناسه انبار                |
 | DraftTypeId          | int      | شناسه نوع حواله            |
@@ -1057,9 +1057,9 @@ Authorization: Bearer Token
 | ---------------- | -------- | -------- | ------------------------------------ |
 | Id               | int      |          |                                      |
 | FactorId         | int      |          |                                      |
-| goodid           | int      |          | شناسه کالا یا محصول فروش رفته        |
-| goodcode         | string   |          | کد کالا                              |
-| goodname         | string   |          | نام کالا                             |
+| goodid           | int      |          | شناسه کالا یا محصول فروش رفته         |
+| goodcode         | string   |          | کد کالا                               |
+| goodname         | string   |          | نام کالا                              |
 | Unit             | Int      |          | شناسه واحد شمارش                     |
 | boxcount         | decimal  |          | تعداد کارتن                          |
 | packcount        | decimal  |          | تعداد بسته                           |
@@ -1067,13 +1067,13 @@ Authorization: Bearer Token
 | TotalCount       | decimal  |          | تعداد کل                             |
 | BoxPrice         | decimal  |          | قیمت کارتن                           |
 | PackPrice        | decimal  |          | قمیت بسته                            |
-| UnitPrice        | decimal  |          | قیمت جزء کالا                        |
+| UnitPrice        | decimal  |          | قیمت جزء کالا                         |
 | TotalPrice       | decimal  |          | قیمت کل                              |
 | LinearOffPercent | decimal  |          | درصد تخفیف خطی                       |
 | LinearOffPrice   | decimal  |          | مبلغ تخفیف خطی                       |
-| AdditionPercent  | decimal  |          | درصد اضافه خطی کالا                  |
-| AdditionPrice    | decimal  |          | مبلغ اضافه خطی کالا                  |
-| NetPrice         | decimal  |          | خالص خطی کالا                        |
+| AdditionPercent  | decimal  |          | درصد اضافه خطی کالا                   |
+| AdditionPrice    | decimal  |          | مبلغ اضافه خطی کالا                   |
+| NetPrice         | decimal  |          | خالص خطی کالا                         |
 | Coefficient      | decimal  |          | ضریب                                 |
 | description      | string   | nullable | توضیحات                              |
 | ExpenseCenterId  | short    | nullable | مرکز هزینه                           |
@@ -1085,7 +1085,7 @@ Authorization: Bearer Token
 | Seri             | string   | nullable | سری ساخت                             |
 | Supplier         | string   | nullable | تأمین کننده                          |
 | Brand            | string   | nullable | برند                                 |
-| Details          | Object[] |          | لیست کالاهای فاکتور                  |
+| Details          | Object[] |          | لیست کالاهای فاکتور                   |
 
 #### addOrDiscounts
 
@@ -1157,8 +1157,8 @@ Authorization: Bearer Token
 | NetTotal             | long     | جمع خالص فاکتور           |
 | Ezafat               | long     | جمع اضافات انتهای فاکتور  |
 | Kosoorat             | long     | جمع کسورات انتهای فاکتور  |
-| TotalLinearAdditions | long     | جمع اضافات خطی کالا       |
-| Totallineardiscounts | long     | جمع کسورات خطی کالا       |
+| TotalLinearAdditions | long     | جمع اضافات خطی کالا        |
+| Totallineardiscounts | long     | جمع کسورات خطی کالا        |
 | SaleTypeId           | int      | نوع فروش                  |
 | WareId               | int      | شناسه انبار               |
 | ReceiptTypeId        | int      | شناسه نوع رسید            |
@@ -1199,8 +1199,8 @@ Authorization: Bearer Token
 | NetTotal             | long     | جمع خالص فاکتور           |
 | Ezafat               | long     | جمع اضافات انتهای فاکتور  |
 | Kosoorat             | long     | جمع کسورات انتهای فاکتور  |
-| TotalLinearAdditions | long     | جمع اضافات خطی کالا       |
-| Totallineardiscounts | long     | جمع کسورات خطی کالا       |
+| TotalLinearAdditions | long     | جمع اضافات خطی کالا        |
+| Totallineardiscounts | long     | جمع کسورات خطی کالا        |
 | WareId               | int      | شناسه انبار               |
 | ReceiptTypeId        | int      | شناسه نوع رسید            |
 | ProjectId            | short    | شناسه پروژه               |
@@ -1211,9 +1211,9 @@ Authorization: Bearer Token
 | ---------------- | -------- | -------- | ------------------------------------ |
 | Id               | int      |          |                                      |
 | FactorId         | int      |          |                                      |
-| goodid           | int      |          | شناسه کالا یا محصول فروش رفته        |
-| goodcode         | string   |          | کد کالا                              |
-| goodname         | string   |          | نام کالا                             |
+| goodid           | int      |          | شناسه کالا یا محصول فروش رفته         |
+| goodcode         | string   |          | کد کالا                               |
+| goodname         | string   |          | نام کالا                              |
 | Unit             | Int      |          | شناسه واحد شمارش                     |
 | boxcount         | decimal  |          | تعداد کارتن                          |
 | packcount        | decimal  |          | تعداد بسته                           |
@@ -1221,13 +1221,13 @@ Authorization: Bearer Token
 | TotalCount       | decimal  |          | تعداد کل                             |
 | BoxPrice         | decimal  |          | قیمت کارتن                           |
 | PackPrice        | decimal  |          | قمیت بسته                            |
-| UnitPrice        | decimal  |          | قیمت جزء کالا                        |
+| UnitPrice        | decimal  |          | قیمت جزء کالا                         |
 | TotalPrice       | decimal  |          | قیمت کل                              |
 | LinearOffPercent | decimal  |          | درصد تخفیف خطی                       |
 | LinearOffPrice   | decimal  |          | مبلغ تخفیف خطی                       |
-| AdditionPercent  | decimal  |          | درصد اضافه خطی کالا                  |
-| AdditionPrice    | decimal  |          | مبلغ اضافه خطی کالا                  |
-| NetPrice         | decimal  |          | خالص خطی کالا                        |
+| AdditionPercent  | decimal  |          | درصد اضافه خطی کالا                   |
+| AdditionPrice    | decimal  |          | مبلغ اضافه خطی کالا                   |
+| NetPrice         | decimal  |          | خالص خطی کالا                         |
 | Coefficient      | decimal  |          | ضریب                                 |
 | description      | string   | nullable | توضیحات                              |
 | ExpenseCenterId  | short    | nullable | مرکز هزینه                           |
@@ -1239,7 +1239,7 @@ Authorization: Bearer Token
 | Seri             | string   | nullable | سری ساخت                             |
 | Supplier         | string   | nullable | تأمین کننده                          |
 | Brand            | string   | nullable | برند                                 |
-| Details          | Object[] |          | لیست کالاهای فاکتور                  |
+| Details          | Object[] |          | لیست کالاهای فاکتور                   |
 
 #### addOrDiscounts
 
@@ -1296,11 +1296,11 @@ Authorization: Bearer Token
 | price          | Integer  |          |             | مبلغ                                                     |
 | Babat          | string   |          |             | بابت                                                     |
 | receiverbank   | integer  |          |             | شناسه صندوق/بانک دریافت کننده (BaseInfo/GetBankCashAccs) |
-| Payer          | integer  |          |             | Personcode کد شخص پرداخت‌کننده ({{baseUrl}}Person)       |
+| Payer          | integer  |          |             | Personcode کد شخص پرداخت‌کننده ({{baseUrl}}Person)        |
 | Duration       | integer  | nullable |             | مدت                                                      |
 | Effectivedate  | string   | nullable |             | )تاریخ موثر (شمسی                                        |
-| Payerbank      | integer  | nullable |             | بانک پرداخت‌کننده( BaseInfo/GetBanks)                    |
-| PayerAccountId | string   | nullable |             | حساب پرداخت‌کننده                                        |
+| Payerbank      | integer  | nullable |             | بانک پرداخت‌کننده( BaseInfo/GetBanks)                     |
+| PayerAccountId | string   | nullable |             | حساب پرداخت‌کننده                                         |
 | Project        | integer  | nullable |             | Code کد پروژه(BaseInfo/Project)                          |
 |                | Object[] |          | Body / raw  |                                                          |
 
@@ -1328,7 +1328,7 @@ Authorization: Bearer Token
 | babat         | string   |          |             | بابت                                                            |
 | Payerbank     | integer  | nullable |             | صادره از بانک(BaseInfo/GetBanks)                                |
 | branch        | string   | nullable |             | شماره حساب                                                      |
-| Payer         | integer  |          |             | Personcode کد شخص پرداخت‌کننده({{baseUrl}}Person)               |
+| Payer         | integer  |          |             | Personcode کد شخص پرداخت‌کننده({{baseUrl}}Person)                |
 | finaldate     | string   |          |             | تاریخ سررسید )(شمسی                                             |
 | Accountnumber | string   | nullable |             | شماره حساب                                                      |
 | Description   | string   | nullable |             | شرح                                                             |
@@ -1379,7 +1379,7 @@ Authorization: Bearer Token
 | ----------------- | -------- | -------- | ----------- | --------------------------------------------------------------------------------------------- |
 | number            | integer  |          | body        | در صورت صفر یا نال بودن سند جدید صادر خواهد شد                                                |
 | date              | String   |          | body        | تاریخ شمسی در صورت خالی بودن تاریخ روز در نظر گرفته میشود                                     |
-| cover             | string   |          | body        | شرح یا روکش سند( در صورت موجود بودن سند این مقدار الزامی نیست) و خالی می‌تواند باشد           |
+| cover             | string   |          | body        | شرح یا روکش سند( در صورت موجود بودن سند این مقدار الزامی نیست) و خالی می‌تواند باشد            |
 | Acc_code          | string   |          | body        | سرفصل حساب ( Baseinfo/GetAccounts)                                                            |
 | PersonCode        | Integer  | nullable | body        | ( کد شخص {{baseUrl}}Person)                                                                   |
 | ExpenseCenterCode | Integer  | nullable | body        | کد مرکز هزینه (BaseInfo/ExpenseCenter)                                                        |
@@ -1406,42 +1406,42 @@ Authorization: Bearer Token
 
 **پارامترهای ورودی**
 
-| پارامتر                | نوع داده | nullable | نوع پارامتر | توضیحات                                                                                                                                                                                                                                                 |
-| ---------------------- | -------- | -------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| number                 | Integer  |          | body        | شماره فاکتور در صورت صفر یا نال بودن مقدار فیلد با یک شماره فاکتور جدید پر خواهد شد                                                                                                                                                                     |
-| Date                   | String   | nullable | body        | تاریخ شمسی در صورت خالی بودن تاریخ روز در نظر گرفته میشود                                                                                                                                                                                               |
-| buyerid                | integer  |          | body        | شناسه خریدار ( {{baseUrl}}Person)                                                                                                                                                                                                                       |
-| Saletypeid             | integer  | nullable | body        | (( نوع فروش {{baseUrl}}baseinfo/SaleTypes ))                                                                                                                                                                                                            |
-| Sellerid               | integer  | nullable | body        | شناسه مسئول فروش ( {{baseUrl}}Person)                                                                                                                                                                                                                   |
-| paymentTerms           | string   | nullable | body        | شرایط پرداخت                                                                                                                                                                                                                                            |
-| Description            | Integer  | nullable | body        | توضیحات                                                                                                                                                                                                                                                 |
-| wareid                 | Integer  |          | body        | انبار ( {{baseUrl}}Baseinfo/GetWares)                                                                                                                                                                                                                   |
-| drafttypeid            | Integer  |          | body        | نوع حواله ( Baseinfo/DraftTypes)                                                                                                                                                                                                                        |
-| Projected              | short    | nullable | body        | پروژه (Baseinfo/Projects)                                                                                                                                                                                                                               |
+| پارامتر                | نوع داده | nullable | نوع پارامتر | توضیحات                                                                                                                                                                                                                                               |
+| ---------------------- | -------- | -------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| number                 | Integer  |          | body        | شماره فاکتور در صورت صفر یا نال بودن مقدار فیلد با یک شماره فاکتور جدید پر خواهد شد                                                                                                                                                                   |
+| Date                   | String   | nullable | body        | تاریخ شمسی در صورت خالی بودن تاریخ روز در نظر گرفته میشود                                                                                                                                                                                             |
+| buyerid                | integer  |          | body        | شناسه خریدار ( {{baseUrl}}Person)                                                                                                                                                                                                                     |
+| Saletypeid             | integer  | nullable | body        | (( نوع فروش {{baseUrl}}baseinfo/SaleTypes ))                                                                                                                                                                                                          |
+| Sellerid               | integer  | nullable | body        | شناسه مسئول فروش ( {{baseUrl}}Person)                                                                                                                                                                                                                 |
+| paymentTerms           | string   | nullable | body        | شرایط پرداخت                                                                                                                                                                                                                                          |
+| Description            | Integer  | nullable | body        | توضیحات                                                                                                                                                                                                                                               |
+| wareid                 | Integer  |          | body        | انبار ( {{baseUrl}}Baseinfo/GetWares)                                                                                                                                                                                                                 |
+| drafttypeid            | Integer  |          | body        | نوع حواله ( Baseinfo/DraftTypes)                                                                                                                                                                                                                      |
+| Projected              | short    | nullable | body        | پروژه (Baseinfo/Projects)                                                                                                                                                                                                                             |
 | calculateBySinglePrice | bool     |          | body        | مشخص می‌کند محاسبه قیمت بر اساس قیمت جزء انجام شود یا خیر. در صورت true بودن، قیمت کل هر سطر برابر است با تعداد کل × قیمت جزء؛ در غیر این صورت، قیمت کل از مجموع قیمت کارتن × تعداد کارتن، قیمت بسته × تعداد بسته و قیمت جزء × تعداد جزء محاسبه می‌شود. |
 
 #### details
 
-| پارامتر          | نوع داده | nullable | نوع پارامتر | توضیحات                                                                                                                                                                                                                                      |
-| ---------------- | -------- | -------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| پارامتر          | نوع داده | nullable | نوع پارامتر | توضیحات                                                                                                                                                                                                                                     |
+| ---------------- | -------- | -------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | goodid           | int      |          |             | شناسه کالا یا محصول فروش رفته                                                                                                                                                                                                                |
-| singlecount      | decimal  |          |             | تعداد جز                                                                                                                                                                                                                                     |
-| boxcount         | decimal  |          |             | )تعداد کارتن (پیش فرض صفر                                                                                                                                                                                                                    |
-| packcount        | decimal  |          |             | )تعداد بسته(پیش فرض صفر                                                                                                                                                                                                                      |
+| singlecount      | decimal  |          |             | تعداد جز                                                                                                                                                                                                                                    |
+| boxcount         | decimal  |          |             | )تعداد کارتن (پیش فرض صفر                                                                                                                                                                                                                   |
+| packcount        | decimal  |          |             | )تعداد بسته(پیش فرض صفر                                                                                                                                                                                                                     |
 | singleprice      | decimal  |          |             | قیمت جزء کالا                                                                                                                                                                                                                                |
 | offlinearpercent | decimal  |          |             | درصد تخفیف خطی کالا (در صورت بزرگتر از صفر بودن مبلغ تخفیف * خطی از طریق درصد تخفیف مبلغ کل )محاسبه خواهد شد                                                                                                                                 |
 | offlinearprice   | decimal  |          |             | مبلغ تخفیف خطی در صورت صفر بودن درصد هر مبلغی که در این فیلد قرار گرفته باشد به عنوان مبلغ تخفیف خطی کالا ثبت خوا هد شد                                                                                                                      |
-| addlinearpercent | decimal  |          |             | درصد اضافه خطی کالا (در صورت بزرگتر از صفر بودن مبلغ اضافه خطی از طریق درصد اضافه خطی* مبلغ کل کالا محاسبه خواهد شد )                                                                                                                        |
+| addlinearpercent | decimal  |          |             | درصد اضافه خطی کالا (در صورت بزرگتر از صفر بودن مبلغ اضافه خطی از طریق درصد اضافه خطی* مبلغ کل کالا محاسبه خواهد شد )                                                                                                                         |
 | addlinearprice   | decimal  |          |             | مبلغ اضافه خطی در صورت صفر بودن درصد هر مبلغی که در این فیلد قرار گرفته باشد به عنوان مبلغ اضافه خطی کالا ثبت خواهد شد ***مقدار این فیلد بسته به تیک موجود در تنظیمات بازرگانی تحت عنوان محاسبه اضافه خطی پس از کسر تخفیف... محاسبه خواهد شد |
-| description      | string   | nullable |             | توضیحات                                                                                                                                                                                                                                      |
-| ExpenseCenterId  | short    | nullable |             | مرکز هزینه ({{baseUrl}}baseinfo/Expensecenter)                                                                                                                                                                                               |
-| ProjectId        | short    | nullable |             | پروژه ({{baseUrl}}baseinfo/projects)                                                                                                                                                                                                         |
-| singleWeight     | decimal  |          |             | وزن جز                                                                                                                                                                                                                                       |
-| ExpireDate       | string   | nullable |             | تاریخ انقضا                                                                                                                                                                                                                                  |
-| Seri             | string   | nullable |             | سری ساخت                                                                                                                                                                                                                                     |
-| Supplier         | string   | nullable |             | تأمین کننده                                                                                                                                                                                                                                  |
-| Brand            | string   | nullable |             | برند                                                                                                                                                                                                                                         |
-| details          | Object[] |          | Body / raw  |                                                                                                                                                                                                                                              |
+| description      | string   | nullable |             | توضیحات                                                                                                                                                                                                                                     |
+| ExpenseCenterId  | short    | nullable |             | مرکز هزینه ({{baseUrl}}baseinfo/Expensecenter)                                                                                                                                                                                              |
+| ProjectId        | short    | nullable |             | پروژه ({{baseUrl}}baseinfo/projects)                                                                                                                                                                                                        |
+| singleWeight     | decimal  |          |             | وزن جز                                                                                                                                                                                                                                      |
+| ExpireDate       | string   | nullable |             | تاریخ انقضا                                                                                                                                                                                                                                 |
+| Seri             | string   | nullable |             | سری ساخت                                                                                                                                                                                                                                    |
+| Supplier         | string   | nullable |             | تأمین کننده                                                                                                                                                                                                                                 |
+| Brand            | string   | nullable |             | برند                                                                                                                                                                                                                                        |
+| details          | Object[] |          | Body / raw  |                                                                                                                                                                                                                                             |
 
 #### addorDiscounts
 
@@ -1470,51 +1470,51 @@ Authorization: Bearer Token
 
 **پارامترهای ورودی**
 
-| پارامتر                | نوع داده | nullable | نوع پارامتر | توضیحات                                                                                                                                                                                                                                                 |
-| ---------------------- | -------- | -------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| number                 | Integer  |          | body        | شماره فاکتور در صورت صفر یا نال بودن مقدار فیلد با یک شماره فاکتور جدید پر خواهد شد                                                                                                                                                                     |
-| Date                   | String   | nullable | body        | تاریخ شمسی در صورت خالی بودن تاریخ روز در نظر گرفته میشود                                                                                                                                                                                               |
-| sellerid               | integer  |          | body        | شناسه تأمین کننده( {{baseUrl}}Person)                                                                                                                                                                                                                   |
-| paymentTerms           | string   | nullable | body        | شرایط پرداخت                                                                                                                                                                                                                                            |
-| Description            | Integer  | nullable | body        | توضیحات                                                                                                                                                                                                                                                 |
-| wareid                 | Integer  |          | body        | انبار ( {{baseUrl}}Baseinfo/GetWares)                                                                                                                                                                                                                   |
-| receiptTypeId          | Integer  |          | body        | نوع رسید ( Baseinfo/ReceiptTypes)                                                                                                                                                                                                                       |
-| Projectid              | short    | nullable | body        | پروژه (Baseinfo/Projects)                                                                                                                                                                                                                               |
+| پارامتر                | نوع داده | nullable | نوع پارامتر | توضیحات                                                                                                                                                                                                                                               |
+| ---------------------- | -------- | -------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| number                 | Integer  |          | body        | شماره فاکتور در صورت صفر یا نال بودن مقدار فیلد با یک شماره فاکتور جدید پر خواهد شد                                                                                                                                                                   |
+| Date                   | String   | nullable | body        | تاریخ شمسی در صورت خالی بودن تاریخ روز در نظر گرفته میشود                                                                                                                                                                                             |
+| sellerid               | integer  |          | body        | شناسه تأمین کننده( {{baseUrl}}Person)                                                                                                                                                                                                                 |
+| paymentTerms           | string   | nullable | body        | شرایط پرداخت                                                                                                                                                                                                                                          |
+| Description            | Integer  | nullable | body        | توضیحات                                                                                                                                                                                                                                               |
+| wareid                 | Integer  |          | body        | انبار ( {{baseUrl}}Baseinfo/GetWares)                                                                                                                                                                                                                 |
+| receiptTypeId          | Integer  |          | body        | نوع رسید ( Baseinfo/ReceiptTypes)                                                                                                                                                                                                                     |
+| Projectid              | short    | nullable | body        | پروژه (Baseinfo/Projects)                                                                                                                                                                                                                             |
 | calculateBySinglePrice | bool     |          | body        | مشخص می‌کند محاسبه قیمت بر اساس قیمت جزء انجام شود یا خیر. در صورت true بودن، قیمت کل هر سطر برابر است با تعداد کل × قیمت جزء؛ در غیر این صورت، قیمت کل از مجموع قیمت کارتن × تعداد کارتن، قیمت بسته × تعداد بسته و قیمت جزء × تعداد جزء محاسبه می‌شود. |
 
 #### details
 
-| پارامتر          | نوع داده | nullable | نوع پارامتر | توضیحات                                                                                                                                                                                                                                      |
-| ---------------- | -------- | -------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| پارامتر          | نوع داده | nullable | نوع پارامتر | توضیحات                                                                                                                                                                                                                                     |
+| ---------------- | -------- | -------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | goodid           | int      |          |             | شناسه کالا                                                                                                                                                                                                                                   |
-| singlecount      | Decimal  |          |             | تعداد جز                                                                                                                                                                                                                                     |
-| boxcount         | decimal  |          |             | )تعداد کارتن (پیش فرض صفر                                                                                                                                                                                                                    |
-| packcount        | decimal  |          |             | )تعداد بسته(پیش فرض صفر                                                                                                                                                                                                                      |
+| singlecount      | Decimal  |          |             | تعداد جز                                                                                                                                                                                                                                    |
+| boxcount         | decimal  |          |             | )تعداد کارتن (پیش فرض صفر                                                                                                                                                                                                                   |
+| packcount        | decimal  |          |             | )تعداد بسته(پیش فرض صفر                                                                                                                                                                                                                     |
 | singleprice      | decimal  |          |             | قیمت جزء کالا                                                                                                                                                                                                                                |
 | offLinearPercent | decimal  |          |             | درصد تخفیف خطی کالا (در صورت بزرگتر از صفر بودن مبلغ تخفیف * خطی از طریق درصد تخفیف مبلغ کل )محاسبه خواهد شد                                                                                                                                 |
 | offLinearPrice   | decimal  |          |             | مبلغ تخفیف خطی در صورت صفر بودن درصد هر مبلغی که در این فیلد قرار گرفته باشد به عنوان مبلغ تخفیف خطی کالا ثبت خواهد شد                                                                                                                       |
-| addLinearPercent | decimal  |          |             | درصد اضافه خطی کالا (در صورت بزرگتر از صفر بودن مبلغ اضافه خطی از طریق درصد اضافه خطی* مبلغ کالا محاسبه خواهد شد                                                                                                                             |
+| addLinearPercent | decimal  |          |             | درصد اضافه خطی کالا (در صورت بزرگتر از صفر بودن مبلغ اضافه خطی از طریق درصد اضافه خطی* مبلغ کالا محاسبه خواهد شد                                                                                                                              |
 | addLinearPrice   | decimal  |          |             | مبلغ اضافه خطی در صورت صفر بودن درصد هر مبلغی که در این فیلد قرار گرفته باشد به عنوان مبلغ اضافه خطی کالا ثبت خواهد شد ***مقدار این فیلد بسته به تیک موجود در تنظیمات بازرگانی تحت عنوان محاسبه اضافه خطی پس از کسر تخفیف... محاسبه خواهد شد |
-| description      | string   | nullable |             | توضیحات                                                                                                                                                                                                                                      |
-| ExpenseCenterId  | short    | nullable |             | ( مرکز هزینه ({{baseUrl}}baseinfo/Expensecenter)                                                                                                                                                                                             |
-| ProjectId        | short    | nullable |             | پروژه ({{baseUrl}}baseinfo/projects)                                                                                                                                                                                                         |
-| singleWeight     | decimal  |          |             | وزن جز                                                                                                                                                                                                                                       |
-| ExpireDate       | string   | nullable |             | تاریخ انقضا                                                                                                                                                                                                                                  |
-| Seri             | string   | nullable |             | سری ساخت                                                                                                                                                                                                                                     |
-| Supplier         | string   | nullable |             | تأمین کننده                                                                                                                                                                                                                                  |
-| Brand            | string   | nullable |             | برند                                                                                                                                                                                                                                         |
-| details          | Object[] |          | Body / raw  |                                                                                                                                                                                                                                              |
+| description      | string   | nullable |             | توضیحات                                                                                                                                                                                                                                     |
+| ExpenseCenterId  | short    | nullable |             | ( مرکز هزینه ({{baseUrl}}baseinfo/Expensecenter)                                                                                                                                                                                            |
+| ProjectId        | short    | nullable |             | پروژه ({{baseUrl}}baseinfo/projects)                                                                                                                                                                                                        |
+| singleWeight     | decimal  |          |             | وزن جز                                                                                                                                                                                                                                      |
+| ExpireDate       | string   | nullable |             | تاریخ انقضا                                                                                                                                                                                                                                 |
+| Seri             | string   | nullable |             | سری ساخت                                                                                                                                                                                                                                    |
+| Supplier         | string   | nullable |             | تأمین کننده                                                                                                                                                                                                                                 |
+| Brand            | string   | nullable |             | برند                                                                                                                                                                                                                                        |
+| details          | Object[] |          | Body / raw  |                                                                                                                                                                                                                                             |
 
 #### addorDiscounts
 
-| پارامتر            | نوع داده | nullable | نوع پارامتر | توضیحات                                                                                                                                                     |
-| ------------------ | -------- | -------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| discountid         | int      |          |             | شناسه نوع تخفیف یا مبلغ افزوده                                                                                                                              |
+| پارامتر            | نوع داده | nullable | نوع پارامتر | توضیحات                                                                                                                                                  |
+| ------------------ | -------- | -------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| discountid         | int      |          |             | شناسه نوع تخفیف یا مبلغ افزوده                                                                                                                           |
 | discountpercentage | decimal  |          |             | درصد تخفیف یا مبلغ افزوده انتهای فاکتور؛ در صورت بزرگ‌تر از صفر بودن این مقدار، مبلغ تخفیف یا اضافه از حاصل‌ضرب درصد مربوط در جمع خالص فاکتور محاسبه می‌شود |
-| discountprice      | decimal  |          |             | مبلغ تخفیف یا اضافه انتهای فاکتور؛ اگر درصد مربوط صفر باشد، مبلغ واردشده در این فیلد به‌عنوان مبلغ ثبت می‌شود                                               |
-| isdiscount         | bool     |          |             | تخفیف؟ در صورت true بودن، مبلغ از مبلغ خالص فاکتور کسر می‌شود                                                                                               |
-| description        | string   |          |             | توضیحات                                                                                                                                                     |
-| addorDiscounts     | Object[] |          | Body / raw  |                                                                                                                                                             |
+| discountprice      | decimal  |          |             | مبلغ تخفیف یا اضافه انتهای فاکتور؛ اگر درصد مربوط صفر باشد، مبلغ واردشده در این فیلد به‌عنوان مبلغ ثبت می‌شود                                              |
+| isdiscount         | bool     |          |             | تخفیف؟ در صورت true بودن، مبلغ از مبلغ خالص فاکتور کسر می‌شود                                                                                             |
+| description        | string   |          |             | توضیحات                                                                                                                                                  |
+| addorDiscounts     | Object[] |          | Body / raw  |                                                                                                                                                          |
 
 <a id="sec-066"></a>
 
@@ -1532,41 +1532,41 @@ Authorization: Bearer Token
 
 **پارامترهای ورودی**
 
-| پارامتر                | نوع داده | nullable | نوع پارامتر | توضیحات                                                                                                                                                                                                                                                 |
-| ---------------------- | -------- | -------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| number                 | Integer  |          | body        | شماره فاکتور در صورت صفر یا نال بودن مقدار فیلد با یک شماره فاکتور جدید پر خواهد شد                                                                                                                                                                     |
-| Date                   | String   | nullable | body        | تاریخ شمسی در صورت خالی بودن تاریخ روز در نظر گرفته میشود                                                                                                                                                                                               |
-| Buyerid                | integer  | nullable | body        | شناسه مسئول خرید                                                                                                                                                                                                                                        |
-| sellerid               | integer  |          | body        | شناسه تأمین کننده( {{baseUrl}}Person)                                                                                                                                                                                                                   |
-| paymentTerms           | string   | nullable | body        | شرایط پرداخت                                                                                                                                                                                                                                            |
-| Description            | Integer  | nullable | body        | توضیحات                                                                                                                                                                                                                                                 |
-| wareid                 | Integer  |          | body        | انبار ( {{baseUrl}}Baseinfo/GetWares)                                                                                                                                                                                                                   |
-| draftTypeId            | Integer  |          | body        | نوع رسید ( Baseinfo/ReceiptTypes)                                                                                                                                                                                                                       |
-| Projectid              | short    | nullable | body        | پروژه (Baseinfo/Projects)                                                                                                                                                                                                                               |
+| پارامتر                | نوع داده | nullable | نوع پارامتر | توضیحات                                                                                                                                                                                                                                               |
+| ---------------------- | -------- | -------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| number                 | Integer  |          | body        | شماره فاکتور در صورت صفر یا نال بودن مقدار فیلد با یک شماره فاکتور جدید پر خواهد شد                                                                                                                                                                   |
+| Date                   | String   | nullable | body        | تاریخ شمسی در صورت خالی بودن تاریخ روز در نظر گرفته میشود                                                                                                                                                                                             |
+| Buyerid                | integer  | nullable | body        | شناسه مسئول خرید                                                                                                                                                                                                                                      |
+| sellerid               | integer  |          | body        | شناسه تأمین کننده( {{baseUrl}}Person)                                                                                                                                                                                                                 |
+| paymentTerms           | string   | nullable | body        | شرایط پرداخت                                                                                                                                                                                                                                          |
+| Description            | Integer  | nullable | body        | توضیحات                                                                                                                                                                                                                                               |
+| wareid                 | Integer  |          | body        | انبار ( {{baseUrl}}Baseinfo/GetWares)                                                                                                                                                                                                                 |
+| draftTypeId            | Integer  |          | body        | نوع رسید ( Baseinfo/ReceiptTypes)                                                                                                                                                                                                                     |
+| Projectid              | short    | nullable | body        | پروژه (Baseinfo/Projects)                                                                                                                                                                                                                             |
 | calculateBySinglePrice | bool     |          | body        | مشخص می‌کند محاسبه قیمت بر اساس قیمت جزء انجام شود یا خیر. در صورت true بودن، قیمت کل هر سطر برابر است با تعداد کل × قیمت جزء؛ در غیر این صورت، قیمت کل از مجموع قیمت کارتن × تعداد کارتن، قیمت بسته × تعداد بسته و قیمت جزء × تعداد جزء محاسبه می‌شود. |
 
 #### details
 
-| پارامتر          | نوع داده | nullable | نوع پارامتر | توضیحات                                                                                                                                                                                                                                      |
-| ---------------- | -------- | -------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| پارامتر          | نوع داده | nullable | نوع پارامتر | توضیحات                                                                                                                                                                                                                                     |
+| ---------------- | -------- | -------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | goodid           | int      |          |             | شناسه کالا                                                                                                                                                                                                                                   |
-| singlecount      | Decimal  |          |             | تعداد جز)(پیش فرض صفر                                                                                                                                                                                                                        |
-| boxcount         | decimal  |          |             | )تعداد کارتن (پیش فرض صفر                                                                                                                                                                                                                    |
-| packcount        | decimal  |          |             | )تعداد بسته(پیش فرض صفر                                                                                                                                                                                                                      |
+| singlecount      | Decimal  |          |             | تعداد جز)(پیش فرض صفر                                                                                                                                                                                                                       |
+| boxcount         | decimal  |          |             | )تعداد کارتن (پیش فرض صفر                                                                                                                                                                                                                   |
+| packcount        | decimal  |          |             | )تعداد بسته(پیش فرض صفر                                                                                                                                                                                                                     |
 | singleprice      | decimal  |          |             | قیمت جزء کالا                                                                                                                                                                                                                                |
 | offLinearPercent | decimal  |          |             | درصد تخفیف خطی کالا (در صورت بزرگتر از صفر بودن مبلغ تخفیف * خطی از طریق درصد تخفیف مبلغ کل )محاسبه خواهد شد                                                                                                                                 |
 | offLinearPrice   | decimal  |          |             | مبلغ تخفیف خطی در صورت صفر بودن درصد هر مبلغی که در این فیلد قرار گرفته باشد به عنوان مبلغ تخفیف خطی کالا ثبت خوا هد شد                                                                                                                      |
-| addLinearPercent | decimal  |          |             | درصد اضافه خطی کالا (در صورت بزرگتر از صفر بودن مبلغ اضافه خطی از طریق درصد اضافه خطی* مبلغ کالا محاسبه خواهد شد                                                                                                                             |
+| addLinearPercent | decimal  |          |             | درصد اضافه خطی کالا (در صورت بزرگتر از صفر بودن مبلغ اضافه خطی از طریق درصد اضافه خطی* مبلغ کالا محاسبه خواهد شد                                                                                                                              |
 | addLinearPrice   | decimal  |          |             | مبلغ اضافه خطی در صورت صفر بودن درصد هر مبلغی که در این فیلد قرار گرفته باشد به عنوان مبلغ اضافه خطی کالا ثبت خواهد شد ***مقدار این فیلد بسته به تیک موجود در تنظیمات بازرگانی تحت عنوان محاسبه اضافه خطی پس از کسر تخفیف... محاسبه خواهد شد |
-| description      | string   | nullable |             | توضیحات                                                                                                                                                                                                                                      |
-| ExpenseCenterId  | short    | nullable |             | ( مرکز هزینه ({{baseUrl}}baseinfo/Expensecenter)                                                                                                                                                                                             |
-| ProjectId        | short    | nullable |             | پروژه ({{baseUrl}}baseinfo/projects)                                                                                                                                                                                                         |
-| singleWeight     | decimal  |          |             | وزن جز                                                                                                                                                                                                                                       |
-| ExpireDate       | string   | nullable |             | تاریخ انقضا                                                                                                                                                                                                                                  |
-| Seri             | string   | nullable |             | سری ساخت                                                                                                                                                                                                                                     |
-| Supplier         | string   | nullable |             | تأمین کننده                                                                                                                                                                                                                                  |
-| Brand            | string   | nullable |             | ند بر                                                                                                                                                                                                                                        |
-| details          | Object[] |          | Body / raw  |                                                                                                                                                                                                                                              |
+| description      | string   | nullable |             | توضیحات                                                                                                                                                                                                                                     |
+| ExpenseCenterId  | short    | nullable |             | ( مرکز هزینه ({{baseUrl}}baseinfo/Expensecenter)                                                                                                                                                                                            |
+| ProjectId        | short    | nullable |             | پروژه ({{baseUrl}}baseinfo/projects)                                                                                                                                                                                                        |
+| singleWeight     | decimal  |          |             | وزن جز                                                                                                                                                                                                                                      |
+| ExpireDate       | string   | nullable |             | تاریخ انقضا                                                                                                                                                                                                                                 |
+| Seri             | string   | nullable |             | سری ساخت                                                                                                                                                                                                                                    |
+| Supplier         | string   | nullable |             | تأمین کننده                                                                                                                                                                                                                                 |
+| Brand            | string   | nullable |             | ند بر                                                                                                                                                                                                                                       |
+| details          | Object[] |          | Body / raw  |                                                                                                                                                                                                                                             |
 
 #### addorDiscounts
 
@@ -1574,8 +1574,8 @@ Authorization: Bearer Token
 | ------------------ | -------- | -------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | discountid         | int      |          |             | شناسه نوع تخفیف یا مبلغ افزوده                                                                                                                |
 | discountpercentage | decimal  |          |             | درصد تخفیف یا مبالغ افزوده انتهای فاکتور (در صورت بزرگتر از صفر بودن مبلغ تخفیف یا اضافه از طریق درصد تخفیف * جمع خالص فاکتور محاسبه خواهد شد |
-| discountprice      | decimal  |          |             | مبلغ تخفیف یا اضافه انتهای فاکتور؛ اگر درصد مربوط صفر باشد، مبلغ واردشده در این فیلد به‌عنوان مبلغ ثبت می‌شود                                 |
-| isdiscount         | bool     |          |             | تخفیف؟ در صورت true بودن، مبلغ از مبلغ خالص فاکتور کسر می‌شود                                                                                 |
+| discountprice      | decimal  |          |             | مبلغ تخفیف یا اضافه انتهای فاکتور؛ اگر درصد مربوط صفر باشد، مبلغ واردشده در این فیلد به‌عنوان مبلغ ثبت می‌شود                                   |
+| isdiscount         | bool     |          |             | تخفیف؟ در صورت true بودن، مبلغ از مبلغ خالص فاکتور کسر می‌شود                                                                                  |
 | description        | string   |          |             | توضیحات                                                                                                                                       |
 | addorDiscounts     | Object[] |          | Body / raw  |                                                                                                                                               |
 
@@ -1595,52 +1595,52 @@ Authorization: Bearer Token
 
 **پارامترهای ورودی**
 
-| پارامتر                | نوع داده | nullable | نوع پارامتر | توضیحات                                                                                                                                                                                                                                                 |
-| ---------------------- | -------- | -------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| number                 | Integer  |          | body        | شماره فاکتور در صورت صفر یا نال بودن مقدار فیلد با یک شماره فاکتور جدید پر خواهد شد                                                                                                                                                                     |
-| Date                   | String   | nullable | body        | تاریخ شمسی در صورت خالی بودن تاریخ روز در نظر گرفته میشود                                                                                                                                                                                               |
-| Buyerid                | integer  |          | body        | شناسه خریدار                                                                                                                                                                                                                                            |
-| Sellerid               | integer  | nullable | body        | شناسه مسئول فروش ( {{baseUrl}}Person)                                                                                                                                                                                                                   |
-| paymentTerms           | string   | nullable | body        | شرایط پرداخت                                                                                                                                                                                                                                            |
-| Description            | Integer  | nullable | body        | توضیحات                                                                                                                                                                                                                                                 |
-| wareid                 | Integer  |          | body        | انبار ( {{baseUrl}}Baseinfo/GetWares)                                                                                                                                                                                                                   |
-| ReceiptTypeId          | Integer  |          | body        | نوع رسید ( Baseinfo/ReceiptTypes)                                                                                                                                                                                                                       |
-| Projectid              | short    | nullable | body        | پروژه (Baseinfo/Projects)                                                                                                                                                                                                                               |
+| پارامتر                | نوع داده | nullable | نوع پارامتر | توضیحات                                                                                                                                                                                                                                               |
+| ---------------------- | -------- | -------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| number                 | Integer  |          | body        | شماره فاکتور در صورت صفر یا نال بودن مقدار فیلد با یک شماره فاکتور جدید پر خواهد شد                                                                                                                                                                   |
+| Date                   | String   | nullable | body        | تاریخ شمسی در صورت خالی بودن تاریخ روز در نظر گرفته میشود                                                                                                                                                                                             |
+| Buyerid                | integer  |          | body        | شناسه خریدار                                                                                                                                                                                                                                          |
+| Sellerid               | integer  | nullable | body        | شناسه مسئول فروش ( {{baseUrl}}Person)                                                                                                                                                                                                                 |
+| paymentTerms           | string   | nullable | body        | شرایط پرداخت                                                                                                                                                                                                                                          |
+| Description            | Integer  | nullable | body        | توضیحات                                                                                                                                                                                                                                               |
+| wareid                 | Integer  |          | body        | انبار ( {{baseUrl}}Baseinfo/GetWares)                                                                                                                                                                                                                 |
+| ReceiptTypeId          | Integer  |          | body        | نوع رسید ( Baseinfo/ReceiptTypes)                                                                                                                                                                                                                     |
+| Projectid              | short    | nullable | body        | پروژه (Baseinfo/Projects)                                                                                                                                                                                                                             |
 | calculateBySinglePrice | bool     |          | body        | مشخص می‌کند محاسبه قیمت بر اساس قیمت جزء انجام شود یا خیر. در صورت true بودن، قیمت کل هر سطر برابر است با تعداد کل × قیمت جزء؛ در غیر این صورت، قیمت کل از مجموع قیمت کارتن × تعداد کارتن، قیمت بسته × تعداد بسته و قیمت جزء × تعداد جزء محاسبه می‌شود. |
 
 #### details
 
-| پارامتر          | نوع داده | nullable | نوع پارامتر | توضیحات                                                                                                                                                                                                                                      |
-| ---------------- | -------- | -------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| پارامتر          | نوع داده | nullable | نوع پارامتر | توضیحات                                                                                                                                                                                                                                     |
+| ---------------- | -------- | -------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | goodid           | int      |          |             | شناسه کالا                                                                                                                                                                                                                                   |
-| singlecount      | Decimal  |          |             | تعداد جز)(پیش فرض صفر                                                                                                                                                                                                                        |
-| boxcount         | decimal  |          |             | )تعداد کارتن (پیش فرض صفر                                                                                                                                                                                                                    |
-| packcount        | decimal  |          |             | تعداد بسته(پیش فرض صفر)                                                                                                                                                                                                                      |
+| singlecount      | Decimal  |          |             | تعداد جز)(پیش فرض صفر                                                                                                                                                                                                                       |
+| boxcount         | decimal  |          |             | )تعداد کارتن (پیش فرض صفر                                                                                                                                                                                                                   |
+| packcount        | decimal  |          |             | تعداد بسته(پیش فرض صفر)                                                                                                                                                                                                                     |
 | singleprice      | decimal  |          |             | قیمت جزء کالا                                                                                                                                                                                                                                |
 | offLinearPercent | decimal  |          |             | درصد تخفیف خطی کالا (در صورت بزرگتر از صفر بودن مبلغ تخفیف * خطی از طریق درصد تخفیف مبلغ کل )محاسبه خواهد شد                                                                                                                                 |
 | offLinearPrice   | decimal  |          |             | مبلغ تخفیف خطی در صورت صفر بودن درصد هر مبلغی که در این فیلد قرار گرفته باشد به عنوان مبلغ تخفیف خطی کالا ثبت خواهد شد                                                                                                                       |
-| addLinearPercent | decimal  |          |             | درصد اضافه خطی کالا (در صورت بزرگتر از صفر بودن مبلغ اضافه خطی از طریق درصد اضافه خطی* مبلغ کالا محاسبه خواهد شد                                                                                                                             |
+| addLinearPercent | decimal  |          |             | درصد اضافه خطی کالا (در صورت بزرگتر از صفر بودن مبلغ اضافه خطی از طریق درصد اضافه خطی* مبلغ کالا محاسبه خواهد شد                                                                                                                              |
 | addLinearPrice   | decimal  |          |             | مبلغ اضافه خطی در صورت صفر بودن درصد هر مبلغی که در این فیلد قرار گرفته باشد به عنوان مبلغ اضافه خطی کالا ثبت خواهد شد ***مقدار این فیلد بسته به تیک موجود در تنظیمات بازرگانی تحت عنوان محاسبه اضافه خطی پس از کسر تخفیف... محاسبه خواهد شد |
-| description      | string   | nullable |             | توضیحات                                                                                                                                                                                                                                      |
-| ExpenseCenterId  | short    | nullable |             | ( مرکز هزینه ({{baseUrl}}baseinfo/Expensecenter)                                                                                                                                                                                             |
-| ProjectId        | short    | nullable |             | پروژه ({{baseUrl}}baseinfo/projects)                                                                                                                                                                                                         |
-| singleWeight     | decimal  |          |             | وزن جز                                                                                                                                                                                                                                       |
-| ExpireDate       | string   | nullable |             | تاریخ انقضا                                                                                                                                                                                                                                  |
-| Seri             | string   | nullable |             | سری ساخت                                                                                                                                                                                                                                     |
-| Supplier         | string   | nullable |             | تأمین کننده                                                                                                                                                                                                                                  |
-| Brand            | string   | nullable |             | برند                                                                                                                                                                                                                                         |
-| details          | Object[] |          | Body / raw  |                                                                                                                                                                                                                                              |
+| description      | string   | nullable |             | توضیحات                                                                                                                                                                                                                                     |
+| ExpenseCenterId  | short    | nullable |             | ( مرکز هزینه ({{baseUrl}}baseinfo/Expensecenter)                                                                                                                                                                                            |
+| ProjectId        | short    | nullable |             | پروژه ({{baseUrl}}baseinfo/projects)                                                                                                                                                                                                        |
+| singleWeight     | decimal  |          |             | وزن جز                                                                                                                                                                                                                                      |
+| ExpireDate       | string   | nullable |             | تاریخ انقضا                                                                                                                                                                                                                                 |
+| Seri             | string   | nullable |             | سری ساخت                                                                                                                                                                                                                                    |
+| Supplier         | string   | nullable |             | تأمین کننده                                                                                                                                                                                                                                 |
+| Brand            | string   | nullable |             | برند                                                                                                                                                                                                                                        |
+| details          | Object[] |          | Body / raw  |                                                                                                                                                                                                                                             |
 
 #### addorDiscounts
 
-| پارامتر            | نوع داده | nullable | نوع پارامتر | توضیحات                                                                                                                                                     |
-| ------------------ | -------- | -------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| discountid         | int      |          |             | شناسه نوع تخفیف یا مبلغ افزوده                                                                                                                              |
+| پارامتر            | نوع داده | nullable | نوع پارامتر | توضیحات                                                                                                                                                  |
+| ------------------ | -------- | -------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| discountid         | int      |          |             | شناسه نوع تخفیف یا مبلغ افزوده                                                                                                                           |
 | discountpercentage | decimal  |          |             | درصد تخفیف یا مبلغ افزوده انتهای فاکتور؛ در صورت بزرگ‌تر از صفر بودن این مقدار، مبلغ تخفیف یا اضافه از حاصل‌ضرب درصد مربوط در جمع خالص فاکتور محاسبه می‌شود |
-| discountprice      | decimal  |          |             | مبلغ تخفیف یا اضافه انتهای فاکتور؛ اگر درصد مربوط صفر باشد، مبلغ واردشده در این فیلد به‌عنوان مبلغ ثبت می‌شود                                               |
-| isdiscount         | bool     |          |             | تخفیف؟ در صورت true بودن، مبلغ از مبلغ خالص فاکتور کسر می‌شود                                                                                               |
-| description        | string   |          |             | توضیحات                                                                                                                                                     |
-| addorDiscounts     | Object[] |          | Body / raw  |                                                                                                                                                             |
+| discountprice      | decimal  |          |             | مبلغ تخفیف یا اضافه انتهای فاکتور؛ اگر درصد مربوط صفر باشد، مبلغ واردشده در این فیلد به‌عنوان مبلغ ثبت می‌شود                                              |
+| isdiscount         | bool     |          |             | تخفیف؟ در صورت true بودن، مبلغ از مبلغ خالص فاکتور کسر می‌شود                                                                                             |
+| description        | string   |          |             | توضیحات                                                                                                                                                  |
+| addorDiscounts     | Object[] |          | Body / raw  |                                                                                                                                                          |
 
 <a id="sec-068"></a>
 
@@ -1695,7 +1695,7 @@ Authorization: Bearer Token
 | wareCode             | short    | کد انبار                           |
 | wareName             | string   | نام انبار                          |
 | rtype                | string   | صدور...رسید از طریق                |
-| Details              | Object[] | لیست کالاهای رسید                  |
+| Details              | Object[] | لیست کالاهای رسید                   |
 
 #### Details[]
 
@@ -1703,9 +1703,9 @@ Authorization: Bearer Token
 | --------------- | -------- | -------- | ------------------------------------ |
 | Id              | int      |          |                                      |
 | receiptId       | int      |          |                                      |
-| goodid          | int      |          | شناسه کالا                           |
-| goodcode        | string   |          | کد کالا                              |
-| goodname        | string   |          | نام کالا                             |
+| goodid          | int      |          | شناسه کالا                            |
+| goodcode        | string   |          | کد کالا                               |
+| goodname        | string   |          | نام کالا                              |
 | Unit            | Int      |          | شناسه واحد شمارش                     |
 | boxcount        | decimal  |          | تعداد کارتن                          |
 | packcount       | decimal  |          | تعداد بسته                           |
@@ -1713,7 +1713,7 @@ Authorization: Bearer Token
 | TotalCount      | decimal  |          | تعداد کل                             |
 | BoxPrice        | decimal  |          | قیمت کارتن                           |
 | PackPrice       | decimal  |          | قمیت بسته                            |
-| UnitPrice       | decimal  |          | قیمت جزء کالا                        |
+| UnitPrice       | decimal  |          | قیمت جزء کالا                         |
 | TotalPrice      | decimal  |          | قیمت کل                              |
 | SingleValue     | decimal  |          | ارزش جز                              |
 | TotalValue      | decimal  |          | ارزش کل                              |
@@ -1816,7 +1816,7 @@ Authorization: Bearer Token
 | wareCode             | short    | کد انبار                          |
 | wareName             | string   | نام انبار                         |
 | dtype                | string   | صدور حواله ...از طریق             |
-| Details              | Object[] | لیست کالاهای رسید                 |
+| Details              | Object[] | لیست کالاهای رسید                  |
 
 #### Details[]
 
@@ -1824,9 +1824,9 @@ Authorization: Bearer Token
 | --------------- | -------- | -------- | ------------------------------------ |
 | Id              | int      |          |                                      |
 | draftid         | int      |          |                                      |
-| goodid          | int      |          | شناسه کالا                           |
-| goodcode        | string   |          | کد کالا                              |
-| goodname        | string   |          | نام کالا                             |
+| goodid          | int      |          | شناسه کالا                            |
+| goodcode        | string   |          | کد کالا                               |
+| goodname        | string   |          | نام کالا                              |
 | Unit            | Int      |          | شناسه واحد شمارش                     |
 | boxcount        | decimal  |          | تعداد کارتن                          |
 | packcount       | decimal  |          | تعداد بسته                           |
@@ -1834,7 +1834,7 @@ Authorization: Bearer Token
 | TotalCount      | decimal  |          | تعداد کل                             |
 | BoxPrice        | decimal  |          | قیمت کارتن                           |
 | PackPrice       | decimal  |          | قمیت بسته                            |
-| UnitPrice       | decimal  |          | قیمت جزء کالا                        |
+| UnitPrice       | decimal  |          | قیمت جزء کالا                         |
 | TotalPrice      | decimal  |          | قیمت کل                              |
 | SingleValue     | decimal  |          | ارزش جز                              |
 | TotalValue      | decimal  |          | ارزش کل                              |

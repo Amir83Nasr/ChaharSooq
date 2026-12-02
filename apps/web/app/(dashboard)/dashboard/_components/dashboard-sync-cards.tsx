@@ -113,9 +113,7 @@ function SyncCard({
             </span>
           </div>
           {status.running ? (
-            <p className="animate-pulse text-xl font-bold">
-              در حال همگام‌سازی…
-            </p>
+            <p className="animate-pulse text-xl font-bold">در حال همگام‌سازی…</p>
           ) : tone === "ok" && status.last_success_at ? (
             <SyncTime value={status.last_success_at} now={now} />
           ) : status.last_attempt_at ? (

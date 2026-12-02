@@ -8,7 +8,11 @@ export interface CategoryOut {
 }
 
 export type ProductSort =
-  "category" | "alphabetical" | "newest" | "cheapest" | "most_expensive"
+  | "category"
+  | "alphabetical"
+  | "newest"
+  | "cheapest"
+  | "most_expensive"
 
 /** Which competitor source drives this product's suggested price. */
 export type PricingMode = "exact_competitor" | "similar_product"
@@ -52,7 +56,12 @@ export interface ProductPage {
 }
 
 export type CompetitorStore =
-  "digikala" | "technolife" | "sofa" | "digifresh" | "torob" | "other"
+  | "digikala"
+  | "technolife"
+  | "sofa"
+  | "digifresh"
+  | "torob"
+  | "other"
 export type CompetitorCurrency = "IRR" | "IRT"
 export type CompetitorStatus =
   | "pending"
@@ -241,7 +250,11 @@ export interface ProductAnalysisReport {
 }
 
 export type CardexPeriodKey =
-  "today" | "3_days" | "7_days" | "30_days" | "custom"
+  | "today"
+  | "3_days"
+  | "7_days"
+  | "30_days"
+  | "custom"
 
 export interface CardexPeriod {
   key: CardexPeriodKey

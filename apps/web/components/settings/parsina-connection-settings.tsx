@@ -130,8 +130,8 @@ export function ParsinaConnectionSettings() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        اطلاعات اتصال به وب‌سرویس پارسینا طبق مستندات: آدرس سرور، نام کاربری،
-        رمز عبور، شناسه سازمان و سال مالی.
+        اطلاعات اتصال به وب‌سرویس پارسینا طبق مستندات: آدرس سرور، نام کاربری، رمز
+        عبور، شناسه سازمان و سال مالی.
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5 sm:col-span-2">

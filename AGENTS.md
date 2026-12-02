@@ -47,16 +47,16 @@ This file is the single source of agent rules. Other documents:
 
 ## 1. Repository map
 
-| Path                                                   | Contents                                                              |
-| ------------------------------------------------------ | --------------------------------------------------------------------- |
-| `apps/web`                                             | Next.js app: routes, components, API client, e2e tests                |
-| `packages/ui`                                          | Shared UI kit: shadcn primitives, Persian formatting, styles          |
-| `packages/eslint-config`, `packages/typescript-config` | Shared lint and TS configs                                            |
-| `apps/api`                                             | FastAPI service: `app/`, `migrations/`, `tests/`, `scripts/`          |
-| `apps/api/openapi.json`                                | Generated snapshot; never edit by hand                                |
-| `infra/docker/`                                        | Docker build definitions (`api/`, `web/`); Build Context is repo root |
-| `infra/deploy/`                                        | Host runtime: Caddy, systemd, TLS lifecycle, deploy/ops scripts       |
-| `.github/workflows/`, `compose.local.yml`, `data/`     | CI, local stack, gitignored local data                                |
+| Path                                               | Contents                                                              |
+| -------------------------------------------------- | --------------------------------------------------------------------- |
+| `apps/web`                                         | Next.js app: routes, components, API client, e2e tests                |
+| `packages/ui`                                      | Shared UI kit: shadcn primitives, Persian formatting, styles          |
+| `packages/typescript-config`                       | Shared TypeScript config                                              |
+| `apps/api`                                         | FastAPI service: `app/`, `migrations/`, `tests/`, `scripts/`          |
+| `apps/api/openapi.json`                            | Generated snapshot; never edit by hand                                |
+| `infra/docker/`                                    | Docker build definitions (`api/`, `web/`); Build Context is repo root |
+| `infra/deploy/`                                    | Host runtime: Caddy, systemd, TLS lifecycle, deploy/ops scripts       |
+| `.github/workflows/`, `compose.local.yml`, `data/` | CI, local stack, gitignored local data                                |
 
 Do not add a workspace or top-level folder without an ADR. New decisions get the next ADR number;
 never renumber existing ADRs.

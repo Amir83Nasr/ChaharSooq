@@ -19,7 +19,6 @@ import {
   api,
   type CompetitorListing,
   type CompetitorStore,
-  type TopGroup,
 } from "@/lib/api"
 
 /** Stores that publish a recorded price (as opposed to an "effective" price). */
@@ -258,9 +257,7 @@ function FilledSlotCard({
               ) : null}
             </p>
           ) : (
-            <p className="text-sm text-muted-foreground">
-              داده دو روز لازم است
-            </p>
+            <p className="text-sm text-muted-foreground">داده دو روز لازم است</p>
           )}
         </div>
         <div>

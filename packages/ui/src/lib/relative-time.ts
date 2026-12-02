@@ -1,9 +1,6 @@
 import { formatPersianNumber } from "./number"
 
 const SECOND_MS = 1000
-const MINUTE_MS = 60 * SECOND_MS
-const HOUR_MS = 60 * MINUTE_MS
-const DAY_MS = 24 * HOUR_MS
 
 /** Machine value in, Persian relative string out (`۵ دقیقه پیش`).
  * Returns null when the moment is 30+ days away (or unparseable) so callers

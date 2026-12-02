@@ -6,11 +6,11 @@ pre-commit:
   commands:
     format:
       glob: "*.{ts,tsx,mts,mjs,js,json,css,md}"
-      run: pnpm exec prettier --write {staged_files}
+      run: pnpm exec oxfmt {staged_files}
       stage_fixed: true
     lint:
       glob: "*.{ts,tsx,mts}"
-      run: pnpm exec eslint --no-warn-ignored {staged_files}
+      run: pnpm exec oxlint --deny-warnings {staged_files}
     ruff-check:
       glob: "apps/api/**/*.py"
       run: RUFF_CACHE_DIR=apps/api/.ruff_cache uv run --no-sync --project apps/api ruff check {staged_files}

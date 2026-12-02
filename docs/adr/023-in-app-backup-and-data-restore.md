@@ -24,7 +24,7 @@ blocked so the gap is explicit rather than implied.
   come from the pinned PostgreSQL 18 client installed in `Dockerfile.api` (the server is 18.x and
   `pg_dump` refuses a newer server). The API uses **only** the application-role `DATABASE_URL`; it
   never receives the administrative or migration credential. Logical dump with `--no-owner
---no-privileges` needs no elevated role.
+  --no-privileges` needs no elevated role.
 - **Work is queued and leased.** `backup_records.status` gains `queued`; a manual action and the
   schedule both insert a queued row and return `202`. A single-row `backup_state` lease (reclaimable
   when expired) guarantees that two uvicorn workers cannot dump or restore concurrently. The worker

@@ -151,7 +151,7 @@ function DisabledNavItem({
         />
         <Badge
           variant="secondary"
-          className="sidebar-collapse-fade inset-e-2 absolute top-1/2 h-5 -translate-y-1/2 px-1.5 text-[10px]"
+          className="sidebar-collapse-fade absolute inset-e-2 top-1/2 h-5 -translate-y-1/2 px-1.5 text-[10px]"
         >
           {tag}
         </Badge>

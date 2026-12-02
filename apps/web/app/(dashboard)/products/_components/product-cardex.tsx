@@ -405,7 +405,7 @@ export function ProductCardexPanel({ productId }: { productId: number }) {
               <PopoverContent
                 anchor={pickerAnchor}
                 align="start"
-                className="w-[19.5rem] p-3"
+                className="w-78 p-3"
               >
                 <JalaliRangeCalendar
                   from={draftFrom}
@@ -545,7 +545,7 @@ export function ProductCardexPanel({ productId }: { productId: number }) {
             ) : null
           ) : (
             <div className="overflow-x-auto rounded-2xl border border-border/70">
-              <table className="w-full min-w-[30rem] text-start text-xs">
+              <table className="w-full min-w-120 text-start text-xs">
                 <thead className="bg-muted/40 text-muted-foreground">
                   <tr>
                     <th

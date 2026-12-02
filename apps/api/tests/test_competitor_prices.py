@@ -723,6 +723,52 @@ def test_request_follows_redirect_chain_with_single_rate_slot(monkeypatch: Monke
     assert calls == ["technolife"]
 
 
+def test_torob_bot_challenge_blocks_store_and_spends_no_retry(
+    monkeypatch: MonkeyPatch,
+) -> None:
+    """A 490 is Torob's anti-bot wall, not a generic failure.
+
+    It must be reported as ``blocked`` and park the store so a bulk run does
+    not answer the wall with one more request per remaining link.
+    """
+    _stub_settings(monkeypatch)
+    monkeypatch.setattr(prices, "_assert_public_dns", lambda _host: None)
+    url = "https://torob.com/p/06b6dddf-3721-4b01-987e/"
+    challenge = b"<html><body>arCAPTCHA challenge</body></html>"
+    _FakeStreamClient.routes = {url: _FakeStreamResponse(490, None, challenge)}
+    calls: list[str] = []
+    real_stream = _FakeStreamClient.stream
+
+    def counting_stream(
+        self: _FakeStreamClient, method: str, target: str, headers: Any = None, **kwargs: Any
+    ) -> _FakeStreamContext:
+        calls.append(target)
+        return real_stream(self, method, target, headers=headers, **kwargs)
+
+    monkeypatch.setattr(_FakeStreamClient, "stream", counting_stream)
+    monkeypatch.setattr(prices.httpx, "Client", _FakeStreamClient)
+    prices._page_cache.clear()
+    prices._host_last_request.clear()
+    prices._host_blocked_until.clear()
+    monkeypatch.setattr(prices, "_robots_allows", lambda _url, **_kwargs: None)
+
+    with pytest.raises(PriceFetchError) as first:
+        prices.fetch_competitor_price("torob", url)
+    assert first.value.status == "blocked"
+    assert "490" in str(first.value)
+    assert calls == [url]
+    assert prices._host_blocked_until.get("torob", 0) > 0
+
+    # The cooldown answers the next attempt without spending a request.
+    with pytest.raises(PriceFetchError) as second:
+        prices.fetch_competitor_price("torob", url)
+    assert second.value.status == "blocked"
+    assert "موقتاً متوقف" in str(second.value)
+    assert calls == [url]
+
+    prices._host_blocked_until.clear()
+
+
 def test_technolife_out_of_stock_page_is_a_successful_check(
     monkeypatch: MonkeyPatch,
 ) -> None:

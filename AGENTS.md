@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Constraints for coding agents on **چهارسوق (Charsooq)**, a Persian, RTL-first admin panel.
-Setup: [README.md](README.md); contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
+Setup: [README.md](README.md).
 
 ## Documentation
 

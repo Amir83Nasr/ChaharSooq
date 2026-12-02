@@ -152,7 +152,10 @@ def _acquire_slot(rate_key: str) -> None:
     """
     with _lock:
         if _host_blocked_until.get(rate_key, 0) > time.monotonic():
-            raise PriceFetchError("blocked", "دریافت از این فروشگاه موقتاً متوقف شده است")
+            raise PriceFetchError(
+                "blocked",
+                "دریافت از این فروشگاه موقتاً متوقف شده است؛ چند دقیقه بعد دوباره تلاش کنید",
+            )
         now = time.monotonic()
         scheduled = max(
             now,
@@ -296,6 +299,20 @@ def _request(
                 raise PriceFetchError(
                     "blocked", f"فروشگاه درخواست را محدود کرد (HTTP {status_code})"
                 )
+            if status_code == 490:
+                # Torob answers a challenged client with HTTP 490 and an
+                # arCAPTCHA page instead of the product page. The challenge is
+                # keyed to the client's address, not to what the request sends,
+                # and retrying deepens it. Park the whole store for a short
+                # cooling-off period so the remaining links in a bulk run spend
+                # no request rediscovering the wall.
+                _mark_blocked(rate_key, hours=0.5)
+                log.warning("competitor store challenged the client store=%s http=490", rate_key)
+                raise PriceFetchError(
+                    "blocked",
+                    "بررسی لینک موقتاً مسدود شد؛ فروشگاه درخواست این سرور را ربات تشخیص داد "
+                    "(HTTP 490). چند دقیقه بعد دوباره تلاش کنید",
+                )
             if 300 <= status_code < 400:
                 if not location:
                     break
@@ -355,9 +372,12 @@ def _robots_allows(url: str, client: httpx.Client | None = None) -> None:
             )
         except PriceFetchError as exc:
             # No robots.txt (404) means crawling is allowed; anything else
-            # (network error, rate-limit) stays an availability problem.
+            # (network error, rate-limit, bot challenge) stays an availability
+            # or block problem rather than being mistaken for permission.
             if exc.status == "not_found":
                 return
+            if exc.status == "blocked":
+                raise
             raise PriceFetchError("unavailable", "قوانین robots.txt قابل بررسی نیست") from None
         parser.set_url(resolved_robots_url)
         parser.parse(body.splitlines())

@@ -36,7 +36,7 @@ const chartConfig = {
   },
 } satisfies ChartConfig
 
-export type CardexChartVariant = "bar" | "line"
+type CardexChartVariant = "bar" | "line"
 
 const DIRECTION_TITLE: Record<CardexDirection, string> = {
   all: "خرید و فروش",

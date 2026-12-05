@@ -26,7 +26,7 @@ import { COMPETITOR_MARKETS } from "@/lib/competitor-price"
 import type { CompetitorMarketFilter, StockFilter } from "@/lib/products-store"
 import { TOP_GROUPS, isTopGroup } from "@/lib/top-groups"
 
-export const SORT_LABELS: Record<ProductSort, string> = {
+const SORT_LABELS: Record<ProductSort, string> = {
   category: "تفکیک دسته‌بندی",
   alphabetical: "حروف الفبا",
   newest: "جدیدترین",
@@ -34,7 +34,7 @@ export const SORT_LABELS: Record<ProductSort, string> = {
   most_expensive: "گران‌ترین",
 }
 
-export const STOCK_FILTER_LABELS: Record<StockFilter, string> = {
+const STOCK_FILTER_LABELS: Record<StockFilter, string> = {
   all: "همه موجودی‌ها",
   in: "موجود",
   out: "ناموجود",

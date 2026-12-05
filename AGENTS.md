@@ -68,7 +68,7 @@ never renumber existing ADRs.
 
 ## 2. Toolchain
 
-- Node 22 + pnpm 11 (`engines` in `package.json`); Python 3.12 + uv
+- Node 26 + pnpm 12 (`engines` in `package.json`); Python 3.12 + uv
   (`requires-python` in `pyproject.toml`). No npm/yarn or pip/Poetry.
 - `pnpm-lock.yaml` and `uv.lock` are authoritative: `pnpm install --frozen-lockfile`,
   `uv sync --locked`.

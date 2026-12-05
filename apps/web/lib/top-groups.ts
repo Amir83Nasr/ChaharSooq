@@ -47,7 +47,7 @@ export function brandOf(
  * the detail dialog. The links are the same for both active pricing modes; only
  * the suggested-price formula differs. There is no manual «other» store.
  */
-export const STORES_BY_TOP_GROUP: Readonly<
+const STORES_BY_TOP_GROUP: Readonly<
   Record<TopGroup, readonly CompetitorStore[]>
 > = {
   "کالای دیجیتال": ["digikala", "technolife"],
@@ -61,13 +61,4 @@ export function storesForTopGroup(
   top: TopGroup | null
 ): readonly CompetitorStore[] {
   return STORES_BY_TOP_GROUP[top ?? "لوازم خانگی"]
-}
-
-/**
- * Legacy display hint: the sections that historically blended a direct
- * competitor price. Kept for display/branding; the formula itself is selected
- * per product through `ProductOut.pricing_mode`.
- */
-export function comparesWithCompetitor(top: TopGroup | null): boolean {
-  return top === "لوازم خانگی" || top === "کالای دیجیتال"
 }

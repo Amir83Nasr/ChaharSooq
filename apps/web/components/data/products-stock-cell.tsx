@@ -1,14 +1,5 @@
 import { Badge } from "@workspace/ui/primitives/badge"
 import { PersianNumber } from "@workspace/ui/persian/persian-number"
-import type { StockStatus } from "@/lib/inventory"
-
-export function statusVariant(
-  status: StockStatus
-): "success" | "warning" | "destructive" {
-  if (status === "out") return "destructive"
-  if (status === "low") return "warning"
-  return "success"
-}
 
 /** Stock count cell: badge when in (green), low (amber) or out (red). */
 export function StockCell({

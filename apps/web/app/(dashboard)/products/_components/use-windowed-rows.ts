@@ -10,14 +10,14 @@ const OVERSCAN_ROWS = 8
 // First paint (and SSR) renders this many rows deterministically.
 const INITIAL_ROWS = 40
 
-export type RowWindow = {
+type RowWindow = {
   start: number
   end: number
   topPad: number
   bottomPad: number
 }
 
-export interface WindowedRowsOptions {
+interface WindowedRowsOptions {
   /** Fallback height before a row has been measured. */
   estimatedRowHeight?: number
   /** Rows rendered on the first paint, before measurement kicks in. */

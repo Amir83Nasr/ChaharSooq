@@ -177,8 +177,11 @@ jobs:
             BUILD_DATE=${{ steps.meta.outputs.build_date }}
             VERSION=${{ steps.validate.outputs.version }}
             SOURCE=${{ steps.meta.outputs.source }}
-          cache-from: type=gha,scope=api
-          cache-to: type=gha,mode=max,scope=api
+          # Registry-backed cache, unlike the per-ref GHA cache, is readable
+          # from every later release tag, so a release starts warm instead of
+          # rebuilding unchanged dependency layers from scratch.
+          cache-from: type=registry,ref=${{ steps.meta.outputs.api_image }}:buildcache
+          cache-to: type=registry,ref=${{ steps.meta.outputs.api_image }}:buildcache,mode=max
           # BuildKit attaches a provenance attestation and an SBOM to the
           # published image.
           provenance: mode=max
@@ -201,8 +204,9 @@ jobs:
             BUILD_DATE=${{ steps.meta.outputs.build_date }}
             VERSION=${{ steps.validate.outputs.version }}
             SOURCE=${{ steps.meta.outputs.source }}
-          cache-from: type=gha,scope=web
-          cache-to: type=gha,mode=max,scope=web
+          # Same cross-release cache as the API image.
+          cache-from: type=registry,ref=${{ steps.meta.outputs.web_image }}:buildcache
+          cache-to: type=registry,ref=${{ steps.meta.outputs.web_image }}:buildcache,mode=max
           provenance: mode=max
           sbom: true
 

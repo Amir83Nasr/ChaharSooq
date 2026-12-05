@@ -11,7 +11,7 @@
 import fs from "node:fs"
 import path from "node:path"
 
-export function loadEnvFile(filePath) {
+function loadEnvFile(filePath) {
   if (!fs.existsSync(filePath)) return
   const content = fs.readFileSync(filePath, "utf8")
   for (const rawLine of content.split(/\r?\n/)) {

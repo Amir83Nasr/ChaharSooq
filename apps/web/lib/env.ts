@@ -15,11 +15,3 @@ export function apiOrigin(): string {
       "http://localhost:8000"
   )
 }
-
-/** Comma-separated LAN origins allowed to load the dev server. */
-export function allowedDevOrigins(): string[] {
-  return (process.env.ALLOWED_DEV_ORIGINS ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean)
-}

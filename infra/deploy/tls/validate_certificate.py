@@ -155,7 +155,7 @@ def _parse_date(value: str) -> datetime:
         pass
     for pattern in ("%b %d %H:%M:%S %Y %Z", "%b %d %H:%M:%S %Y"):
         try:
-            parsed = datetime.strptime(value, pattern)  # noqa: DTZ007 - OpenSSL prints UTC
+            parsed = datetime.strptime(value, pattern)  # OpenSSL prints UTC
         except ValueError:
             continue
         return parsed.replace(tzinfo=UTC)

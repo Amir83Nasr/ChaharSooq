@@ -5,7 +5,7 @@
 
 import { ApiRequestError } from "./api"
 
-export interface DownloadOptions {
+interface DownloadOptions {
   /** Called on 401 so the caller can send the user to the login page. */
   onUnauthorized?: () => void
 }

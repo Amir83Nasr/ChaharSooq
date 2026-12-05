@@ -1,7 +1,10 @@
-FROM node:22.23.5-bookworm-slim AS base
+FROM node:26.8.1-bookworm-slim AS base
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN corepack enable
+# Node 26 no longer bundles Corepack; install the pnpm version pinned in
+# package.json directly so the image and CI use the same package manager.
+COPY package.json ./
+RUN npm install -g "$(node -p "require('./package.json').packageManager")"
 
 FROM base AS deps
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml turbo.json ./
@@ -37,7 +40,7 @@ RUN --mount=type=cache,target=/app/apps/web/.next/cache \
 # Standalone output contains only the traced runtime files (including the
 # monorepo workspace packages), so the runtime image never installs dev
 # dependencies or ships the Next.js build toolchain.
-FROM node:22.23.5-bookworm-slim AS web
+FROM node:26.8.1-bookworm-slim AS web
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 \
   HOSTNAME=0.0.0.0 PORT=3000

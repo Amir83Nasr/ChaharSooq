@@ -2,8 +2,6 @@
 
 import type { MeOut } from "./api-types"
 
-export type { UserRole } from "./api-types"
-
 export type SessionUser = MeOut
 
 /** The env-managed top-level account. */

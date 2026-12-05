@@ -33,7 +33,7 @@ function diffPercent(ours: number, theirs: number | null): number | null {
   return ((ours - theirs) / theirs) * 100
 }
 
-export function ProductMobileCard({
+function ProductMobileCard({
   item,
   market,
   threshold,

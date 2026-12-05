@@ -52,11 +52,6 @@ import type {
 
 export type * from "./api-types"
 
-// ── Safety cap (mirrors backend SHOW_ALL_MAX): "show all" never asks for
-// more than this; the table windows the rows but the API still serializes
-// them all.
-export const SHOW_ALL_MAX = 3000
-
 // Default request timeout so a hung API never leaves a page spinning forever.
 // Callers with their own AbortSignal (poller cleanup) still win on abort.
 const REQUEST_TIMEOUT_MS = 15_000
@@ -152,7 +147,7 @@ function toApiError(status: number, body: ApiError | null): ApiRequestError {
 
 // ── AI streaming (SSE over fetch; owner only) ──
 
-export type AIStreamHandlers = {
+type AIStreamHandlers = {
   onDelta: (text: string) => void
   onDone: (done: AIStreamDone) => void
 }

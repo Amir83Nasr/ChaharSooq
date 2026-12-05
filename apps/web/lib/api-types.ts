@@ -461,10 +461,6 @@ export interface ProductPriceBoundsUpdate {
   allowed_increase_percent: number | null
 }
 
-export interface ProductPricingModeUpdate {
-  pricing_mode: PricingMode
-}
-
 export interface ProductPinUpdate {
   pinned: boolean
 }

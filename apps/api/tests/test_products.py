@@ -261,7 +261,7 @@ def test_product_section_filter_separates_digital_goods(client: TestClient) -> N
         )
         db.commit()
 
-    def section_skus(**params: object) -> set[str]:
+    def section_skus(**params: str | list[str]) -> set[str]:
         body = client.get("/api/v1/products", params=params).json()
         return {item["sku"] for item in body["items"]}
 

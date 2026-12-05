@@ -1,6 +1,6 @@
 import type { ProductTableColumn } from "./api-types"
 
-export interface ProductTableColumnMeta {
+interface ProductTableColumnMeta {
   id: ProductTableColumn
   /** Header / settings label. */
   label: string
@@ -118,9 +118,7 @@ export const DEFAULT_PRODUCT_TABLE_COLUMNS: readonly ProductTableColumn[] =
 
 const KNOWN_COLUMNS = new Set<string>(DEFAULT_PRODUCT_TABLE_COLUMNS)
 
-export function isProductTableColumn(
-  value: string
-): value is ProductTableColumn {
+function isProductTableColumn(value: string): value is ProductTableColumn {
   return KNOWN_COLUMNS.has(value)
 }
 

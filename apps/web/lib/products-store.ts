@@ -32,7 +32,7 @@ export type StockFilter = "all" | "in" | "out" | "low"
 /** The toolbar's competitor price source (cheapest default, or a single store). */
 export type CompetitorMarketFilter = CompetitorMarketOption
 
-export interface ProductsView {
+interface ProductsView {
   q: string
   topGroup: TopGroup | null
   sort: ProductSort
@@ -45,14 +45,14 @@ export interface ProductsView {
   market: CompetitorMarketFilter
 }
 
-export type ProductsStatus = "idle" | "loading" | "refreshing"
+type ProductsStatus = "idle" | "loading" | "refreshing"
 
-export interface ProductsSyncBaseline {
+interface ProductsSyncBaseline {
   parsina: string | null
   competitor: string | null
 }
 
-export interface ProductsState {
+interface ProductsState {
   view: ProductsView
   settings: SettingsOut | null
   page: ProductPage | null
@@ -441,18 +441,6 @@ export function refreshProducts(): void {
   dirty = true
   pageCache = new Map()
   forceFetch()
-}
-
-/**
- * Mark the catalog stale. If the products route is mounted the current view is
- * refreshed in place; otherwise the next mount fetches once.
- */
-export function invalidateProducts(): void {
-  dirty = true
-  pageCache = new Map()
-  if (listeners.size > 0 && state.page !== null) {
-    forceFetch()
-  }
 }
 
 /**

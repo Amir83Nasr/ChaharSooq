@@ -292,16 +292,16 @@ doctor: ## @user Check the local stack or the Production host (DOCTOR_ENV=develo
 		printf '%sTOOLCHAIN (pins: package.json engines, pyproject requires-python, CI env)%s\n' "$$g" "$$r"; \
 	node_v=$$(node --version 2>/dev/null || true); \
 	node_plain=$${node_v#v}; \
-	if [ -n "$$node_v" ] && [ "$$(printf '%s\n' 22 "$$node_plain" | sort -V | head -n 1)" = 22 ]; then \
-		report node ok "$$node_v — need 22+ (package.json engines)"; \
+	if [ -n "$$node_v" ] && [ "$$(printf '%s\n' 26 "$$node_plain" | sort -V | head -n 1)" = 26 ]; then \
+		report node ok "$$node_v — need 26+ (package.json engines)"; \
 	else \
-		report node fix "$${node_v:-not found} — install Node 22+ (package.json engines)"; \
+		report node fix "$${node_v:-not found} — install Node 26+ (package.json engines)"; \
 	fi; \
 	pnpm_v=$$(pnpm --version 2>/dev/null || true); \
 	if [ -n "$$pnpm_v" ]; then \
 		report pnpm ok "$$pnpm_v — pinned in package.json (make install)"; \
 	else \
-		report pnpm fix "not found — run make install (pnpm 11 is pinned in package.json)"; \
+		report pnpm fix "not found — run make install (pnpm 12 is pinned in package.json)"; \
 	fi; \
 	py_v=$$(python3 --version 2>/dev/null || true); \
 	py_plain=$${py_v#Python }; \

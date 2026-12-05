@@ -245,6 +245,11 @@ def _fake_bin(
         + "\n",
         encoding="utf-8",
     )
+    # The health gate retries for up to 90s. These tests assert the outcome,
+    # not the wall clock, so the retry delay is a no-op in the fake PATH.
+    sleep = bin_dir / "sleep"
+    sleep.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    sleep.chmod(0o755)
     docker.chmod(0o755)
     curl.chmod(0o755)
     env["PATH"] = f"{bin_dir}:{os.environ.get('PATH', '')}"

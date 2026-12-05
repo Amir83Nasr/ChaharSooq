@@ -12,21 +12,19 @@
   },
   "dependencies": {
     "@workspace/ui": "workspace:*",
-    "lucide-react": "^1.50.0",
-    "next": "16.3.6",
+    "lucide-react": "^1.88.0",
+    "next": "16.5.0",
     "next-themes": "^0.4.6",
-    "react": "19.2.8",
-    "react-dom": "19.2.8",
-    "recharts": "^3.11.1"
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "recharts": "^3.11.3"
   },
   "devDependencies": {
-    "@playwright/test": "^1.63.0",
-    "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@workspace/typescript-config": "workspace:*",
-    "shadcn": "^4.21.1",
-    "typescript": "^5"
+    "typescript": "^7.0.2"
   }
 }

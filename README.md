@@ -14,7 +14,7 @@ See [AGENTS.md](AGENTS.md) for architecture and agent rules, and [docs/README.md
 
 ## Requirements
 
-- Node.js 22, pnpm 11
+- Node.js 26, pnpm 12
 - Python >= 3.12, uv
 - Docker (dev postgres) or local PostgreSQL
 

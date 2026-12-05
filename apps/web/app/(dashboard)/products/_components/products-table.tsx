@@ -83,14 +83,7 @@ function diffPercent(ours: number, theirs: number | null): number | null {
   return ((ours - theirs) / theirs) * 100
 }
 
-function formatPercentMagnitude(percent: number): string {
-  const rounded = Math.round(percent * 10) / 10
-  const clean = Object.is(rounded, -0) ? 0 : rounded
-  const absStr = Math.abs(clean).toFixed(1).replace(/\.0$/, "")
-  return `${formatPersianNumber(absStr)}٪`
-}
-
-// اختلاف درصد به صورت عدد صحیح نمایش داده میشود؛ اعشار اضافهای ندارد.
+// درصدها به صورت عدد صحیح نمایش داده میشود؛ اعشار اضافهای ندارد.
 function formatWholePercentMagnitude(percent: number): string {
   return `${formatPersianNumber(Math.round(Math.abs(percent)))}٪`
 }
@@ -204,7 +197,7 @@ function ProductsTableHead(props: {
   )
 }
 
-export function ProductTableSkeleton({
+function ProductTableSkeleton({
   columns = DEFAULT_PRODUCT_TABLE_COLUMNS,
 }: {
   columns?: readonly ProductTableColumn[]
@@ -541,7 +534,7 @@ export const ProductsTable = memo(function ProductsTable(props: TableProps) {
                           ? "—"
                           : competitorEmptyMessage(mode, "daily_change")}
                       </HintedCellText>
-                    ) : Math.round(dailyChange * 10) === 0 ? (
+                    ) : Math.round(dailyChange) === 0 ? (
                       <span className="block text-xs text-muted-foreground">
                         بدون تغییر
                       </span>
@@ -550,9 +543,9 @@ export const ProductsTable = memo(function ProductsTable(props: TableProps) {
                         className={`block text-xs font-medium ${
                           dailyChange > 0 ? "text-destructive" : "text-success"
                         }`}
-                        title={`تغییر روزانه قیمت رقبا ${formatPercentMagnitude(dailyChange)} ${dailyChange > 0 ? "افزایش" : "کاهش"} نسبت به روز قبل`}
+                        title={`تغییر روزانه قیمت رقبا ${formatWholePercentMagnitude(dailyChange)} ${dailyChange > 0 ? "افزایش" : "کاهش"} نسبت به روز قبل`}
                       >
-                        {formatPercentMagnitude(dailyChange)}{" "}
+                        {formatWholePercentMagnitude(dailyChange)}{" "}
                         {dailyChange > 0 ? "افزایش" : "کاهش"}
                       </span>
                     )}

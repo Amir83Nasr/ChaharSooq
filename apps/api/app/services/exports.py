@@ -39,7 +39,6 @@ MARKET_LABELS = {
     "best": "ارزانترین رقیب",
     "digikala": "دیجی‌کالا",
     "technolife": "تکنولایف",
-    "torob": "ترب",
     "sofa": "سوفا",
     "digifresh": "دیجی‌فرش",
 }

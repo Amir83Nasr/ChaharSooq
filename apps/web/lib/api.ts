@@ -491,6 +491,7 @@ export const api = {
         CompetitorListing,
         | "store"
         | "url"
+        | "size_label"
         | "is_active"
         | "manual_price"
         | "manual_currency"

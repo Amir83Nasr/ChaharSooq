@@ -148,7 +148,7 @@ def test_payload_computes_sales_inventory_reorder_and_market() -> None:
             ),
             _listing(
                 listing_id=3,
-                store="torob",
+                store="sofa",
                 price=None,
                 currency="IRR",
                 fresh=False,

@@ -7,6 +7,7 @@ the fetched price/currency/stock. Keeping it here avoids the two services
 drifting apart.
 """
 
+import json
 from datetime import datetime
 
 from app.integrations.competitor_prices import PriceFetchError, fetch_competitor_price
@@ -22,7 +23,19 @@ def apply_competitor_check(row: CompetitorListing, now: datetime) -> bool:
     by ``CompetitorService.check`` for one full interval.
     """
     try:
-        result = fetch_competitor_price(row.store, row.url)
+        # A DigiFresh URL prices one size per option. The size chosen in the
+        # panel wins; without one, the catalog product name («12متری …»)
+        # selects the matching option.
+        size_hint: str | None = None
+        if row.store == "digifresh":
+            if row.size_label:
+                size_hint = row.size_label
+            elif row.product is not None:
+                size_hint = row.product.name
+        if size_hint is not None:
+            result = fetch_competitor_price(row.store, row.url, size_hint=size_hint)
+        else:
+            result = fetch_competitor_price(row.store, row.url)
     except PriceFetchError as exc:
         row.status = exc.status
         row.last_error = str(exc)[:500]
@@ -37,6 +50,24 @@ def apply_competitor_check(row: CompetitorListing, now: datetime) -> bool:
     row.last_success_at = observed_at
     row.status = "success"
     row.last_error = None
+    if result.sizes:
+        # Remember the page's options so the panel can offer a size selector.
+        row.size_options = json.dumps(
+            [
+                {
+                    "label": item.label,
+                    "price": float(item.amount),
+                    "selected": item.selected,
+                }
+                for item in result.sizes
+            ]
+        )
+        if row.size_label is None:
+            # Persist which option the product name (or the page default)
+            # actually priced, so the selector shows the effective size.
+            chosen = next((item for item in result.sizes if item.amount == result.amount), None)
+            if chosen is not None:
+                row.size_label = chosen.label
     if result.amount is not None and result.currency is not None:
         # One observation per UTC day: repeated checks update today's snapshot
         # instead of flooding the table, while yesterday's row stays available

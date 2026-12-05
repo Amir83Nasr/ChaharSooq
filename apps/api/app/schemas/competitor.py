@@ -5,11 +5,19 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-CompetitorStore = Literal["digikala", "technolife", "sofa", "digifresh", "torob", "other"]
+CompetitorStore = Literal["digikala", "technolife", "sofa", "digifresh", "other"]
 CompetitorStatus = Literal[
     "pending", "success", "not_found", "unavailable", "blocked", "failed", "manual"
 ]
 Currency = Literal["IRR", "IRT"]
+
+
+class CompetitorSizeOptionOut(BaseModel):
+    """One size offered on a DigiFresh carpet page."""
+
+    label: str = Field(description="Size label exactly as shown on the page.")
+    price: float = Field(description="Toman price of this size at the last check.")
+    selected: bool = Field(default=False, description="The page's default size.")
 
 
 class CompetitorListingCreate(BaseModel):
@@ -26,16 +34,26 @@ class CompetitorListingCreate(BaseModel):
 
     store: CompetitorStore = Field(
         description=(
-            "`digikala`, `technolife` and `torob` are fetched automatically; "
-            "`other` is manual-only."
+            "`digikala`, `technolife`, `sofa` and `digifresh` are fetched "
+            "automatically; `other` is manual-only."
         )
     )
     url: str = Field(min_length=12, max_length=2048, description="Public product page URL.")
+    size_label: str | None = Field(
+        default=None,
+        max_length=120,
+        description="DigiFresh only: the carpet size this link tracks.",
+    )
 
 
 class CompetitorListingUpdate(BaseModel):
     store: CompetitorStore | None = None
     url: str | None = Field(default=None, min_length=12, max_length=2048)
+    size_label: str | None = Field(
+        default=None,
+        max_length=120,
+        description="DigiFresh only: the carpet size this link tracks; null clears it.",
+    )
     is_active: bool | None = Field(default=None, description="Pause auto-checks without deleting.")
     manual_price: float | None = Field(
         default=None, ge=0, le=10**15, description="Manual override in `manual_currency`."
@@ -51,6 +69,13 @@ class CompetitorListingOut(BaseModel):
     product_id: int
     store: CompetitorStore
     url: str
+    size_label: str | None = Field(
+        default=None, description="DigiFresh only: the carpet size this link tracks."
+    )
+    size_options: list[CompetitorSizeOptionOut] = Field(
+        default_factory=list,
+        description="DigiFresh only: the page's size options at the last check.",
+    )
     is_active: bool = Field(description="Inactive links are skipped by checks and bulk refresh.")
     status: CompetitorStatus = Field(
         description=(

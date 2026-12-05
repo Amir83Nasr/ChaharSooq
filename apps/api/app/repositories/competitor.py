@@ -5,7 +5,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, NamedTuple
 
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import Select
 
@@ -153,6 +153,26 @@ class CompetitorRepository:
                 select(CompetitorListing).order_by(CompetitorListing.created_at)
             ).scalars()
         )
+
+    def next_stale(self, store: str, *, before: datetime) -> CompetitorListing | None:
+        """Least-recently-checked active link of one store without a fresh price."""
+        return self._session.scalars(
+            select(CompetitorListing)
+            .where(
+                CompetitorListing.store == store,
+                CompetitorListing.is_active.is_(True),
+                or_(
+                    CompetitorListing.last_success_at.is_(None),
+                    CompetitorListing.last_success_at < before,
+                ),
+            )
+            .order_by(
+                CompetitorListing.last_checked_at.is_(None).desc(),
+                CompetitorListing.last_checked_at.asc(),
+                CompetitorListing.id.asc(),
+            )
+            .limit(1)
+        ).first()
 
     def _export_criteria(
         self,

@@ -19,13 +19,13 @@ from app.services import (
 
 router = APIRouter(tags=["Exports"], responses={401: UNAUTHORIZED})
 
-StoreFilter = Literal["digikala", "technolife", "sofa", "digifresh", "torob", "other"]
+StoreFilter = Literal["digikala", "technolife", "sofa", "digifresh", "other"]
 ListingStatus = Literal[
     "pending", "success", "not_found", "unavailable", "blocked", "failed", "manual"
 ]
 ProductSort = Literal["newest", "cheapest", "most_expensive", "alphabetical", "category"]
 PricingModeFilter = Literal["exact_competitor", "similar_product"]
-MarketFilter = Literal["best", "digikala", "technolife", "sofa", "digifresh", "torob"]
+MarketFilter = Literal["best", "digikala", "technolife", "sofa", "digifresh"]
 ExportScope = Literal["filtered", "all"]
 
 _EXPORT_DESCRIPTION = (

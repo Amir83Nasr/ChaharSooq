@@ -76,6 +76,41 @@ def test_manual_link_and_price_are_preserved_after_failed_check(
     assert body["last_error"] == "تست محدودیت"
 
 
+def test_fresh_fetched_price_wins_over_manual_fallback(
+    client: TestClient, db_session: Session, monkeypatch: MonkeyPatch
+) -> None:
+    product_id = _product_id(client)
+    created = client.post(
+        f"/api/v1/products/{product_id}/competitors",
+        json={"store": "digikala", "url": "https://www.digikala.com/product/dkp-123456/"},
+    )
+    assert created.status_code == 201, created.text
+    listing_id = created.json()["id"]
+
+    monkeypatch.setattr(
+        "app.services.competitor_check.fetch_competitor_price",
+        lambda _store, _url: FetchedPrice(Decimal("20000000"), "IRT", True, datetime.now(UTC)),
+    )
+    checked = client.post(f"/api/v1/competitors/{listing_id}/check")
+    assert checked.status_code == 200, checked.text
+
+    saved = client.patch(
+        f"/api/v1/competitors/{listing_id}",
+        json={"manual_price": 25000000, "manual_currency": "IRT"},
+    )
+    assert saved.status_code == 200, saved.text
+    # Automatic data has priority; the manual value is only a fallback.
+    assert saved.json()["effective_price"] == 20000000
+
+    row = db_session.get(CompetitorListing, listing_id)
+    assert row is not None
+    row.last_success_at = datetime.now(UTC) - timedelta(hours=25)
+    db_session.commit()
+
+    listed = client.get(f"/api/v1/products/{product_id}/competitors").json()
+    assert listed[0]["effective_price"] == 25000000
+
+
 def test_product_delete_is_blocked_while_a_competitor_link_exists(client: TestClient) -> None:
     product_id = _product_id(client)
     created = client.post(
@@ -347,53 +382,6 @@ def test_json_ld_offer_shapes_are_parsed(
     assert _price_from_html(_page(**page_kwargs)) == expected  # type: ignore[arg-type]
 
 
-def test_torob_suggested_buy_box_wins_over_cheapest_json_ld_offer() -> None:
-    # Real Torob pages show several sellers: JSON-LD lowPrice is the cheapest
-    # listing, but the bold red buy-box is Torob's suggested offer and is the
-    # price recorded for the store.
-    page = _page("589000000", "IRR", "InStock", aggregate=True) + (
-        '<div class="Showcase_buy_box" id="cheapest-seller">'
-        "<div>خرید از آل دیجیتال</div>"
-        "<div>۶۱٫۱۹۹٫۰۰۰ تومان</div>"
-        "</div>"
-    )
-    assert prices._parse_torob(page) == FetchedPrice(Decimal("61199000"), "IRT", True)
-
-
-def test_torob_buy_box_ignores_other_toman_amounts() -> None:
-    page = (
-        '<div id="cheapest-seller"><div>ضمانت ترب</div>'
-        "<div>۴۶٬۰۰۰٬۰۰۰ تومان</div></div>" + _page("460000000", "IRR", "InStock", aggregate=True)
-    )
-    assert prices._parse_torob(page) == FetchedPrice(Decimal("46000000"), "IRT", True)
-
-
-def test_torob_json_ld_irr_is_divided_to_toman() -> None:
-    # Torob labels the 10× Rial figure as IRR; 460000000 → ۴۶٬۰۰۰٬۰۰۰ تومان.
-    page = _page("460000000", "IRR", "InStock", aggregate=True)
-    assert prices._parse_torob(page) == FetchedPrice(Decimal("46000000"), "IRT", True)
-
-
-def test_torob_aggregate_without_nested_offer_is_toman() -> None:
-    page = (
-        '<html><script type="application/ld+json">'
-        '{"@type":"Product","offers":{"@type":"AggregateOffer",'
-        '"priceCurrency":"IRR","lowPrice":1576000000,"highPrice":1576000000,'
-        '"availability":"https://schema.org/InStock"}}'
-        "</script></html>"
-    )
-    assert prices._parse_torob(page) == FetchedPrice(Decimal("157600000"), "IRT", True)
-
-
-def test_torob_next_data_fallback_uses_toman() -> None:
-    page = (
-        '<html><script id="__NEXT_DATA__" type="application/json">'
-        '{"props":{"pageProps":{"baseProduct":{"price":46000000}}}}'
-        "</script></html>"
-    )
-    assert prices._parse_torob(page) == FetchedPrice(Decimal("46000000"), "IRT", True)
-
-
 def test_technolife_out_of_stock_without_offer_is_not_a_price_error() -> None:
     """Real out-of-stock pages have JSON-LD Product with no offers at all.
 
@@ -426,20 +414,6 @@ def test_technolife_missing_availability_stays_unresolved() -> None:
 def test_technolife_available_page_keeps_parsed_offer() -> None:
     page = _page("112900000", "IRR", "InStock")
     assert prices._parse_technolife(page) == FetchedPrice(Decimal("112900000"), "IRT", True)
-
-
-def test_torob_search_url_is_refused() -> None:
-    with pytest.raises(PriceFetchError):
-        prices._normalise_url("https://torob.com/search/?query=yakhchal", "torob")
-    assert prices._normalise_url("https://torob.com/p/06b6dddf-3721-4b01-987e/", "torob")
-
-
-def test_torob_product_url_validation() -> None:
-    from app.services.competitor import validate_url
-
-    assert validate_url("https://torob.com/p/06b6dddf-3721-4b01-987e/", "torob")
-    with pytest.raises(ValueError, match="صفحهٔ محصول"):
-        validate_url("https://torob.com/search/?query=yakhchal", "torob")
 
 
 def _stub_settings(monkeypatch: MonkeyPatch, interval: float = 0.0) -> None:
@@ -703,9 +677,9 @@ def test_request_follows_redirect_chain_with_single_rate_slot(monkeypatch: Monke
     calls: list[str] = []
     real_acquire = prices._acquire_slot
 
-    def counting_acquire(rate_key: str) -> None:
+    def counting_acquire(rate_key: str, **kwargs: Any) -> None:
         calls.append(rate_key)
-        real_acquire(rate_key)
+        real_acquire(rate_key, **kwargs)
 
     monkeypatch.setattr(prices, "_acquire_slot", counting_acquire)
     prices._page_cache.clear()
@@ -721,52 +695,6 @@ def test_request_follows_redirect_chain_with_single_rate_slot(monkeypatch: Monke
     assert result.in_stock is True
     # Four HTTP hops, but only one interval wait: redirects must not each sleep.
     assert calls == ["technolife"]
-
-
-def test_torob_bot_challenge_blocks_store_and_spends_no_retry(
-    monkeypatch: MonkeyPatch,
-) -> None:
-    """A 490 is Torob's anti-bot wall, not a generic failure.
-
-    It must be reported as ``blocked`` and park the store so a bulk run does
-    not answer the wall with one more request per remaining link.
-    """
-    _stub_settings(monkeypatch)
-    monkeypatch.setattr(prices, "_assert_public_dns", lambda _host: None)
-    url = "https://torob.com/p/06b6dddf-3721-4b01-987e/"
-    challenge = b"<html><body>arCAPTCHA challenge</body></html>"
-    _FakeStreamClient.routes = {url: _FakeStreamResponse(490, None, challenge)}
-    calls: list[str] = []
-    real_stream = _FakeStreamClient.stream
-
-    def counting_stream(
-        self: _FakeStreamClient, method: str, target: str, headers: Any = None, **kwargs: Any
-    ) -> _FakeStreamContext:
-        calls.append(target)
-        return real_stream(self, method, target, headers=headers, **kwargs)
-
-    monkeypatch.setattr(_FakeStreamClient, "stream", counting_stream)
-    monkeypatch.setattr(prices.httpx, "Client", _FakeStreamClient)
-    prices._page_cache.clear()
-    prices._host_last_request.clear()
-    prices._host_blocked_until.clear()
-    monkeypatch.setattr(prices, "_robots_allows", lambda _url, **_kwargs: None)
-
-    with pytest.raises(PriceFetchError) as first:
-        prices.fetch_competitor_price("torob", url)
-    assert first.value.status == "blocked"
-    assert "490" in str(first.value)
-    assert calls == [url]
-    assert prices._host_blocked_until.get("torob", 0) > 0
-
-    # The cooldown answers the next attempt without spending a request.
-    with pytest.raises(PriceFetchError) as second:
-        prices.fetch_competitor_price("torob", url)
-    assert second.value.status == "blocked"
-    assert "موقتاً متوقف" in str(second.value)
-    assert calls == [url]
-
-    prices._host_blocked_until.clear()
 
 
 def test_technolife_out_of_stock_page_is_a_successful_check(

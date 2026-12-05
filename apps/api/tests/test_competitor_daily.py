@@ -16,12 +16,16 @@ from tests.helpers import login
 
 
 def _group_product_id(
-    client: TestClient, group: str, *, pricing_mode: str = "similar_product"
+    client: TestClient,
+    group: str,
+    *,
+    pricing_mode: str = "similar_product",
+    name: str | None = None,
 ) -> int:
     login(client)
     with Session(get_engine()) as session:
         product = Product(
-            name=f"کالای {group}",
+            name=name or f"کالای {group}",
             sku=f"GROUP-{group}",
             price=1_000_000,
             stock=1,
@@ -72,7 +76,7 @@ def test_links_for_the_wrong_group_are_rejected(client: TestClient, group: str, 
 
 @pytest.mark.parametrize("mode", ["exact_competitor", "similar_product"])
 def test_link_stores_follow_category_not_pricing_mode(client: TestClient, mode: str) -> None:
-    """A carpet accepts only DigiFresh/Torob in every pricing mode."""
+    """A carpet accepts only DigiFresh in every pricing mode."""
     product_id = _group_product_id(client, "فرش ماشینی", pricing_mode=mode)
     allowed = client.post(
         f"/api/v1/products/{product_id}/competitors",
@@ -183,3 +187,141 @@ def test_digifresh_aggregate_low_price_is_toman() -> None:
         "</script></html>"
     )
     assert prices._parse_digifresh(html) == FetchedPrice(Decimal("7615100"), "IRT", True)
+
+
+_DIGIFRESH_SIZES_HTML = """
+<html><head><script type="application/ld+json">
+{"@type":"Product","offers":{"@type":"AggregateOffer","priceCurrency":"IRR",
+"lowPrice":"8650000","availability":"https://schema.org/InStock"}}
+</script></head><body>
+<label class="color " data-club-point="46780000">
+<input name="variation_id" type="radio"><span class="color_name">فرش 12 متری</span></label>
+<label class="color active" data-club-point="25040000">
+<input name="variation_id" type="radio" checked>
+<span class="color_name">فرش 6 متری</span></label>
+<label class="color " data-club-point="3460000">
+<input name="variation_id" type="radio">
+<span class="color_name">پادری (0.80 * 0.50)</span></label>
+</body></html>
+"""
+
+
+@pytest.mark.parametrize(
+    ("hint", "expected"),
+    [
+        ("12متری لاکی 771010", Decimal("46780000")),
+        # Catalog names use Persian digits; the selector uses Latin ones.
+        ("۶متری لاکی 771010", Decimal("25040000")),
+        ("پادری لاکی 771010", Decimal("3460000")),
+        # No recognisable size falls back to the page's selected option.
+        (None, Decimal("25040000")),
+    ],
+)
+def test_digifresh_price_follows_product_size(hint: str | None, expected: Decimal) -> None:
+    result = prices._parse_digifresh(_DIGIFRESH_SIZES_HTML, hint)
+    assert result is not None
+    assert (result.amount, result.currency, result.in_stock) == (expected, "IRT", True)
+    # Every option is exposed so the panel can offer a size selector.
+    assert [option.label for option in result.sizes] == [
+        "فرش 12 متری",
+        "فرش 6 متری",
+        "پادری (0.80 * 0.50)",
+    ]
+
+
+def test_digifresh_unknown_size_falls_back_to_the_page_default() -> None:
+    # A name with a size this page does not offer still exposes every option,
+    # so the panel's selector can correct it instead of blocking the link.
+    result = prices._parse_digifresh(_DIGIFRESH_SIZES_HTML, "15متری لاکی 771010")
+    assert result is not None
+    assert result.amount == Decimal("25040000")
+    assert len(result.sizes) == 3
+
+
+def test_digifresh_check_passes_the_product_name_as_size_hint(
+    client: TestClient, monkeypatch: MonkeyPatch
+) -> None:
+    product_id = _group_product_id(client, "فرش ماشینی", name="12متری لاکی 700شانه کد 771010")
+    listing_id = _create_link(
+        client,
+        product_id,
+        "digifresh",
+        "https://digifarsh.com/product/lacquered-771010/",
+    )
+    captured: dict[str, str | None] = {}
+
+    def fake_fetch(_store: str, _url: str, *, size_hint: str | None = None) -> FetchedPrice:
+        captured["size_hint"] = size_hint
+        return FetchedPrice(Decimal("46780000"), "IRT", True, datetime.now(UTC))
+
+    monkeypatch.setattr("app.services.competitor_check.fetch_competitor_price", fake_fetch)
+    checked = client.post(f"/api/v1/competitors/{listing_id}/check")
+    assert checked.status_code == 200, checked.text
+    assert captured["size_hint"] == "12متری لاکی 700شانه کد 771010"
+    assert checked.json()["fetched_price"] == 46780000
+
+
+_DIGIFRESH_OPTIONS = (
+    prices.DigifreshSize("فرش 12 متری", Decimal("46780000"), False),
+    prices.DigifreshSize("فرش 6 متری", Decimal("25040000"), True),
+)
+
+
+def _size_option_fetch(_store: str, _url: str, *, size_hint: str | None = None) -> FetchedPrice:
+    token = prices._size_token(size_hint) if size_hint else None
+    chosen = next(
+        (item for item in _DIGIFRESH_OPTIONS if prices._size_token(item.label) == token),
+        _DIGIFRESH_OPTIONS[1],
+    )
+    return FetchedPrice(
+        chosen.amount,
+        "IRT",
+        True,
+        datetime.now(UTC),
+        sizes=_DIGIFRESH_OPTIONS,
+    )
+
+
+def test_digifresh_size_selection_controls_the_price(
+    client: TestClient, monkeypatch: MonkeyPatch
+) -> None:
+    product_id = _group_product_id(client, "فرش ماشینی", name="12متری لاکی 700شانه")
+    listing_id = _create_link(
+        client,
+        product_id,
+        "digifresh",
+        "https://digifarsh.com/product/lacquered-771010/",
+    )
+    monkeypatch.setattr("app.services.competitor_check.fetch_competitor_price", _size_option_fetch)
+
+    # No stored size: the product name picks the 12-metre option.
+    first = client.post(f"/api/v1/competitors/{listing_id}/check").json()
+    assert first["fetched_price"] == 46780000
+    assert [option["label"] for option in first["size_options"]] == [
+        "فرش 12 متری",
+        "فرش 6 متری",
+    ]
+
+    # The panel's choice wins and resets the previous size's price series.
+    saved = client.patch(
+        f"/api/v1/competitors/{listing_id}", json={"size_label": "فرش 6 متری"}
+    ).json()
+    assert saved["size_label"] == "فرش 6 متری"
+    assert saved["fetched_price"] is None
+
+    checked = client.post(f"/api/v1/competitors/{listing_id}/check").json()
+    assert checked["fetched_price"] == 25040000
+    assert checked["size_label"] == "فرش 6 متری"
+
+
+def test_size_label_is_rejected_for_non_digifresh(client: TestClient) -> None:
+    product_id = _group_product_id(client, "مبلمان راحتی")
+    listing_id = _create_link(
+        client,
+        product_id,
+        "sofa",
+        "https://sofamobl.com/product/carloos-sofa-manya/",
+    )
+    response = client.patch(f"/api/v1/competitors/{listing_id}", json={"size_label": "فرش 6 متری"})
+    assert response.status_code == 422
+    assert "دیجی‌فرش" in response.json()["error"]["message"]

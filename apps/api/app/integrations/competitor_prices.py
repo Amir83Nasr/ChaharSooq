@@ -31,7 +31,6 @@ STORE_HOSTS: dict[str, frozenset[str]] = {
     ),
     "sofa": frozenset({"sofamobl.com", "www.sofamobl.com"}),
     "digifresh": frozenset({"digifarsh.com", "www.digifarsh.com"}),
-    "torob": frozenset({"torob.com", "www.torob.com"}),
 }
 _lock = threading.Lock()
 _robot_cache: dict[str, tuple[float, RobotFileParser]] = {}
@@ -65,6 +64,9 @@ class FetchedPrice:
     currency: str | None
     in_stock: bool | None
     observed_at: datetime | None = None
+    # DigiFresh only: every size option seen on the page, so the panel can
+    # offer a selector. Empty for every other store.
+    sizes: tuple[DigifreshSize, ...] = ()
 
 
 _DIGIKALA_ID_RE = re.compile(r"dkp-(\d+)", re.IGNORECASE)
@@ -113,9 +115,6 @@ def _normalise_url(url: str, store: str) -> str:
     host = hostname.lower().rstrip(".")
     if host not in STORE_HOSTS.get(store, frozenset()):
         raise PriceFetchError("unavailable", "دامنه برای این فروشگاه پشتیبانی نمی‌شود")
-    if store == "torob" and not parsed.path.startswith("/p/"):
-        # Torob's robots.txt forbids /search/; only product pages are fetched.
-        raise PriceFetchError("unavailable", "فقط صفحات محصول ترب (/p/…) قابل بررسی هستند")
     if parsed.scheme != "https":
         raise PriceFetchError("failed", "برای بررسی صفحه، لینک امن https لازم است")
     return parsed.geturl()
@@ -157,11 +156,9 @@ def _acquire_slot(rate_key: str) -> None:
                 "دریافت از این فروشگاه موقتاً متوقف شده است؛ چند دقیقه بعد دوباره تلاش کنید",
             )
         now = time.monotonic()
-        scheduled = max(
-            now,
-            _host_last_request.get(rate_key, 0)
-            + get_settings().competitor_request_interval_seconds,
-        )
+        interval = get_settings().competitor_request_interval_seconds
+        due = _host_last_request.get(rate_key, 0) + interval
+        scheduled = max(due, now)
         _host_last_request[rate_key] = scheduled
     if scheduled > now:
         time.sleep(scheduled - now)
@@ -172,10 +169,10 @@ def _is_blocked(rate_key: str) -> bool:
         return _host_blocked_until.get(rate_key, 0) > time.monotonic()
 
 
-def _mark_blocked(rate_key: str, *, hours: float = 6.0) -> None:
+def _mark_blocked(rate_key: str) -> None:
     """Park a store after 403/429 so later checks fail fast without sleeping."""
     with _lock:
-        _host_blocked_until[rate_key] = time.monotonic() + hours * 3600
+        _host_blocked_until[rate_key] = time.monotonic() + 6 * 3600
 
 
 def _polite_sleep() -> None:
@@ -214,7 +211,7 @@ def _stream_body_with_early_exit(
     the accumulated prefix already yields a price, the remaining bytes are
     skipped — the stream context still closes the connection cleanly.
 
-    Stores whose suggested price lives in the page body (Torob's buy-box)
+    Stores whose price lives in the page body (DigiFresh's size selector)
     pass ``early_exit=False`` so the whole HTML is inspected.
     """
     body_parts: list[bytes] = []
@@ -298,20 +295,6 @@ def _request(
                 log.warning("competitor store rate-limited store=%s http=%s", rate_key, status_code)
                 raise PriceFetchError(
                     "blocked", f"فروشگاه درخواست را محدود کرد (HTTP {status_code})"
-                )
-            if status_code == 490:
-                # Torob answers a challenged client with HTTP 490 and an
-                # arCAPTCHA page instead of the product page. The challenge is
-                # keyed to the client's address, not to what the request sends,
-                # and retrying deepens it. Park the whole store for a short
-                # cooling-off period so the remaining links in a bulk run spend
-                # no request rediscovering the wall.
-                _mark_blocked(rate_key, hours=0.5)
-                log.warning("competitor store challenged the client store=%s http=490", rate_key)
-                raise PriceFetchError(
-                    "blocked",
-                    "بررسی لینک موقتاً مسدود شد؛ فروشگاه درخواست این سرور را ربات تشخیص داد "
-                    "(HTTP 490). چند دقیقه بعد دوباره تلاش کنید",
                 )
             if 300 <= status_code < 400:
                 if not location:
@@ -529,97 +512,128 @@ def _parse_sofa(html: str) -> FetchedPrice | None:
     return _parse_toman_labelled_irr(html)
 
 
-def _parse_digifresh(html: str) -> FetchedPrice | None:
-    """DigiFresh publishes the starting Toman price under ``IRR`` too."""
-    return _parse_toman_labelled_irr(html)
+_SIZE_METERS_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*متر")
 
 
-# Torob's JSON-LD labels prices ``IRR`` but the numbers are 10× the Toman
-# amount shown on the page (e.g. 460000000 for ۴۶٬۰۰۰٬۰۰۰ تومان). Relabelling
-# alone would inflate the price tenfold, so divide here instead.
-_TOROB_IRR_TO_IRT = Decimal(10)
+def _size_token(text: str) -> str | None:
+    """Normalise a carpet size phrase to a comparable token ("12", "پادری").
 
-
-_PERSIAN_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")
-# The red buy-box next to the product photo carries Torob's own suggested
-# offer (guaranteed/selected seller). It can differ from AggregateOffer's
-# lowPrice, which is simply the cheapest listing on the page.
-_TOROB_BUY_BOX_RE = re.compile(
-    r'<[^>]*\bid=["\']cheapest-seller["\'][^>]*>(.{0,1200}?)(?:</a>|</div></div>|$)',
-    re.DOTALL | re.IGNORECASE,
-)
-_TOROB_BUY_BOX_PRICE_RE = re.compile(r"([\d۰-۹٬٫,]+)\s*تومان")
-
-
-def _torob_buy_box_price(html: str) -> FetchedPrice | None:
-    """Read the bold suggested price from Torob's red buy-box button."""
-    box = _TOROB_BUY_BOX_RE.search(html)
-    if box is None:
-        return None
-    for match in _TOROB_BUY_BOX_PRICE_RE.finditer(box.group(1)):
-        raw = (
-            match.group(1)
-            .translate(_PERSIAN_DIGITS)
-            .replace("٬", "")
-            .replace("٫", "")
-            .replace(",", "")
-        )
-        try:
-            amount = Decimal(raw)
-        except InvalidOperation:
-            continue
-        if amount.is_finite() and amount > 0:
-            return FetchedPrice(amount, "IRT", True)
+    DigiFresh labels its sizes as «فرش 12 متری» while the catalog names a
+    product «12متری …»; both must reduce to the same key before matching.
+    """
+    normalised = text.translate(_PERSIAN_DIGITS).replace("\u200c", "")
+    normalised = normalised.replace("ي", "ی").replace("ك", "ک")
+    match = _SIZE_METERS_RE.search(normalised)
+    if match is not None:
+        return match.group(1).replace(",", ".")
+    if "پادری" in normalised:
+        return "پادری"
     return None
 
 
-def _torob_next_data_price(html: str) -> FetchedPrice | None:
-    """Fallback: Torob's __NEXT_DATA__ carries the cheapest price in Toman."""
-    match = re.search(
-        r'<script[^>]+id=["\']__NEXT_DATA__["\'][^>]*>(.*?)</script>',
-        html,
-        re.DOTALL | re.IGNORECASE,
-    )
-    if match is None:
-        return None
-    try:
-        data = json.loads(match.group(1))
-        base = data["props"]["pageProps"]["baseProduct"]
-        raw_price = base["price"]
-        amount = Decimal(str(raw_price))
-    except (ValueError, TypeError, KeyError, InvalidOperation):
-        return None
-    if not amount.is_finite() or amount <= 0:
-        return None
-    return FetchedPrice(amount, "IRT", True)
+@dataclass(frozen=True)
+class DigifreshSize:
+    """One size option from a DigiFresh carpet page (price already in Toman)."""
+
+    label: str
+    amount: Decimal
+    selected: bool
 
 
-def _parse_torob(html: str) -> FetchedPrice | None:
-    """Torob marketplace: prefer the suggested buy-box over the cheapest offer.
+class DigifreshSizeParser(HTMLParser):
+    """Read the size selector; each label carries its Toman price.
 
-    The buy-box next to the product photo is Torob's own recommendation and
-    can be higher than JSON-LD's ``lowPrice``. Only when it is absent do we
-    fall back to the cheapest offer (JSON-LD, then __NEXT_DATA__). JSON-LD's
-    IRR figures are 10× the Toman amount shown on the page, so divide once.
+    DigiFresh's JSON-LD only publishes an ``AggregateOffer`` whose
+    ``lowPrice`` is not the price of any size on the page, so the selector is
+    the reliable source. Labels look like
+    ``<label class="color active" data-club-point="25040000">…``; the
+    ``active`` class (or a ``checked`` radio) marks the default size.
     """
-    suggested = _torob_buy_box_price(html)
-    if suggested is not None:
-        return suggested
-    result = _price_from_json_ld(html)
-    if result is None:
-        return _torob_next_data_price(html)
-    if result.currency == "IRR":
-        amount = result.amount / _TOROB_IRR_TO_IRT if result.amount is not None else None
-        return replace(result, amount=amount, currency="IRT")
-    return result
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self._in_label = False
+        self._amount: Decimal | None = None
+        self._selected = False
+        self._label = ""
+        self._in_name = False
+        self._name_parts: list[str] = []
+        self.options: list[DigifreshSize] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attributes = dict(attrs)
+        if tag == "label" and attributes.get("data-club-point"):
+            try:
+                self._amount = Decimal(str(attributes["data-club-point"]))
+            except (InvalidOperation, ValueError):
+                self._amount = None
+            self._in_label = True
+            self._selected = "active" in (attributes.get("class") or "").split()
+            self._label = ""
+            self._in_name = False
+        elif self._in_label:
+            if tag == "input" and "checked" in attributes:
+                self._selected = True
+            elif tag == "span" and "color_name" in (attributes.get("class") or "").split():
+                self._in_name = True
+                self._name_parts = []
+
+    def handle_data(self, data: str) -> None:
+        if self._in_name:
+            self._name_parts.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "span" and self._in_name:
+            self._in_name = False
+            self._label = "".join(self._name_parts).strip()
+        elif tag == "label" and self._in_label:
+            if self._amount is not None and self._amount > 0 and self._label:
+                self.options.append(
+                    DigifreshSize(
+                        label=self._label,
+                        amount=self._amount,
+                        selected=self._selected,
+                    )
+                )
+            self._in_label = False
+
+
+def _digifresh_size_options(html: str) -> list[DigifreshSize]:
+    parser = DigifreshSizeParser()
+    parser.feed(html)
+    return parser.options
+
+
+def _parse_digifresh(html: str, size_hint: str | None = None) -> FetchedPrice | None:
+    """Pick the price of the size this link tracks.
+
+    The size chosen in the panel (or, when nothing is stored, the catalog
+    product name) selects the matching option; otherwise the page's default
+    size is used. Every option is returned in ``sizes`` so the panel can offer
+    a selector and the user can correct a mismatch.
+    """
+    options = _digifresh_size_options(html)
+    if options:
+        token = _size_token(size_hint) if size_hint else None
+        match = (
+            next((item for item in options if _size_token(item.label) == token), None)
+            if token is not None
+            else None
+        )
+        if match is not None:
+            return FetchedPrice(match.amount, "IRT", True, sizes=tuple(options))
+        selected = next((item for item in options if item.selected), options[0])
+        return FetchedPrice(selected.amount, "IRT", True, sizes=tuple(options))
+    return _parse_toman_labelled_irr(html)
+
+
+_PERSIAN_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")
 
 
 STORE_PARSERS = {
     "digikala": _parse_digikala,
     "technolife": _parse_technolife,
     "sofa": _parse_sofa,
-    "digifresh": _parse_digifresh,
-    "torob": _parse_torob,
 }
 
 
@@ -750,9 +764,13 @@ def _fetch_digikala_api(product_id: str, client: httpx.Client | None = None) -> 
             active.close()
 
 
-def fetch_competitor_price(store: str, url: str) -> FetchedPrice:
+def fetch_competitor_price(store: str, url: str, *, size_hint: str | None = None) -> FetchedPrice:
     safe_url = _normalise_url(url, store)
-    cache_key = safe_url
+    # One DigiFresh URL can back several catalog sizes, so the chosen size is
+    # part of the cache key; otherwise the first size fetched would answer for
+    # every other size of the same product for the whole cache TTL.
+    size_key = _size_token(size_hint) if size_hint else None
+    cache_key = safe_url if size_key is None else f"{safe_url}#{size_key}"
     cached = _cache_get(cache_key)
     if cached is not None:
         return cached
@@ -781,12 +799,18 @@ def fetch_competitor_price(store: str, url: str) -> FetchedPrice:
                     _log_fetched(store, safe_url, result)
                     return result
         _robots_allows(safe_url, client=client)
-        # Torob's suggested buy-box lives in the page body, so the head-only
+        # DigiFresh's size selector lives in the page body, so the head-only
         # early exit must be disabled for it.
         _, html, _ = _request(
-            safe_url, acquire_slot=False, client=client, early_exit=store != "torob"
+            safe_url,
+            acquire_slot=False,
+            client=client,
+            early_exit=store != "digifresh",
         )
-        result = STORE_PARSERS[store](html)
+        if store == "digifresh":
+            result = _parse_digifresh(html, size_hint)
+        else:
+            result = STORE_PARSERS[store](html)
         if result is None and store == "digikala":
             # HTML fallback missed (or API-first was skipped): last resort is
             # the public product API using the dkp-<id> in the URL.

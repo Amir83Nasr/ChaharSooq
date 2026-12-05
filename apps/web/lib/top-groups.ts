@@ -50,10 +50,10 @@ export function brandOf(
 export const STORES_BY_TOP_GROUP: Readonly<
   Record<TopGroup, readonly CompetitorStore[]>
 > = {
-  "کالای دیجیتال": ["digikala", "technolife", "torob"],
-  "لوازم خانگی": ["digikala", "technolife", "torob"],
-  فرش: ["digifresh", "torob"],
-  مبلمان: ["sofa", "torob"],
+  "کالای دیجیتال": ["digikala", "technolife"],
+  "لوازم خانگی": ["digikala", "technolife"],
+  فرش: ["digifresh"],
+  مبلمان: ["sofa"],
 }
 
 /** Link slots for one product; rows without a group behave like appliances. */

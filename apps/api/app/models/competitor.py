@@ -12,6 +12,7 @@ from sqlalchemy import (
     Integer,
     Numeric,
     String,
+    Text,
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -22,7 +23,7 @@ from app.models.base import utcnow
 if TYPE_CHECKING:
     from app.models.catalog import Product
 
-CompetitorStore = Literal["digikala", "technolife", "sofa", "digifresh", "torob"]
+CompetitorStore = Literal["digikala", "technolife", "sofa", "digifresh"]
 CompetitorStatus = Literal[
     "pending", "success", "not_found", "unavailable", "blocked", "failed", "manual"
 ]
@@ -60,6 +61,11 @@ class CompetitorListing(Base):
     )
     store: Mapped[str] = mapped_column(String(30), nullable=False)
     url: Mapped[str] = mapped_column(String(2048), nullable=False)
+    # DigiFresh only: the size this catalog product tracks, plus the size
+    # options seen on the last successful check (JSON array of
+    # {label, price, selected}) so the panel can offer a selector.
+    size_label: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    size_options: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
     fetched_price: Mapped[Decimal | None] = mapped_column(Numeric(18, 2), nullable=True)

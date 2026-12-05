@@ -2,10 +2,10 @@
 
 Never run against production. Every active product gets the competitor links
 its catalog section allows — Digikala/Technolife for digital and appliances,
-Sofa for furniture, DigiFresh for carpets, plus Torob for every section — and a
-fresh price and two daily observations, so the products table shows competitor
-price, price difference, suggested price and daily change instead of empty
-cells. Link slots depend on the section only, never on the pricing mode.
+Sofa for furniture, DigiFresh for carpets — and a fresh price and two daily
+observations, so the products table shows competitor price, price difference,
+suggested price and daily change instead of empty cells. Link slots depend on
+the section only, never on the pricing mode.
 
 Products rotate through four suggested-price scenarios (stable per product
 `external_id`, falling back to SKU) so the demo covers every clamp branch: a
@@ -61,7 +61,6 @@ STORE_URLS = {
     "technolife": "https://www.technolife.ir/product/demo-{product_id}/",
     "sofa": "https://www.sofamobl.com/product/demo-{product_id}/",
     "digifresh": "https://www.digifarsh.com/product/demo-{product_id}/",
-    "torob": "https://torob.com/p/demo-{product_id}/",
 }
 TARGET_WEIGHTS = {
     "فرش": Decimal("0.4000"),

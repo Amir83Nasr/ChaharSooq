@@ -1,8 +1,10 @@
 """Competitor link lifecycle, freshness, and safe fetch orchestration."""
 
+import json
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from ipaddress import ip_address
+from typing import Any, cast
 from urllib.parse import urlsplit
 
 from sqlalchemy.orm import Session
@@ -16,6 +18,7 @@ from app.schemas.competitor import (
     CompetitorListingOut,
     CompetitorListingUpdate,
     CompetitorPriceOut,
+    CompetitorSizeOptionOut,
 )
 from app.services.competitor_check import apply_competitor_check
 
@@ -26,17 +29,16 @@ STORE_HOSTS: dict[str, frozenset[str]] = {
     ),
     "sofa": frozenset({"sofamobl.com", "www.sofamobl.com"}),
     "digifresh": frozenset({"digifarsh.com", "www.digifarsh.com"}),
-    "torob": frozenset({"torob.com", "www.torob.com"}),
 }
 
 # Authoritative competitor-link stores per catalog section. Both active pricing
 # modes use the same map: stores follow the category, never the formula. Order
 # matters — the first entry is the "best" market's preferred link.
 CATEGORY_STORES: dict[TopGroup, tuple[str, ...]] = {
-    "کالای دیجیتال": ("digikala", "technolife", "torob"),
-    "لوازم خانگی": ("digikala", "technolife", "torob"),
-    "فرش": ("digifresh", "torob"),
-    "مبلمان": ("sofa", "torob"),
+    "کالای دیجیتال": ("digikala", "technolife"),
+    "لوازم خانگی": ("digikala", "technolife"),
+    "فرش": ("digifresh",),
+    "مبلمان": ("sofa",),
 }
 # Products without a catalog section keep the appliance rivals as the default.
 DEFAULT_STORES: tuple[str, ...] = CATEGORY_STORES["لوازم خانگی"]
@@ -45,7 +47,6 @@ STORE_LABELS = {
     "digifresh": "دیجی‌فرش",
     "digikala": "دیجی‌کالا",
     "technolife": "تکنولایف",
-    "torob": "ترب",
     "other": "سایر فروشگاه‌ها",
 }
 
@@ -97,10 +98,6 @@ def validate_url(url: str, store: str) -> str:
         raise ValueError("فروشگاه انتخاب‌شده با دامنهٔ لینک هم‌خوانی ندارد")
     if matching_store is None and store != "other":
         raise ValueError("برای این دامنه، گزینهٔ سایر فروشگاه‌ها را انتخاب کنید")
-    if store == "torob" and not parts.path.startswith("/p/"):
-        # robots.txt disallows /search/ (and the offline PDP paths); only
-        # product pages are safe to fetch automatically.
-        raise ValueError("لینک ترب باید به صفحهٔ محصول (/p/…) اشاره کند")
     return raw
 
 
@@ -114,6 +111,42 @@ def stores_for_top_group(top: str | None) -> tuple[str, ...]:
 def _store_error(stores: frozenset[str] | tuple[str, ...]) -> str:
     labels = " یا ".join(STORE_LABELS[store] for store in stores)
     return f"برای این دسته فقط لینک {labels} مجاز است"
+
+
+def _parse_size_options(raw: str | None) -> list[CompetitorSizeOptionOut]:
+    """Decode the size options stored by the last DigiFresh check."""
+    if not raw:
+        return []
+    try:
+        items = json.loads(raw)
+    except (ValueError, TypeError):
+        return []
+    if not isinstance(items, list):
+        return []
+    options: list[CompetitorSizeOptionOut] = []
+    for item in cast(list[object], items):
+        if not isinstance(item, dict):
+            continue
+        entry = cast(dict[str, Any], item)
+        label = entry.get("label")
+        price = entry.get("price")
+        if not isinstance(label, str) or not isinstance(price, (int, float)):
+            continue
+        options.append(
+            CompetitorSizeOptionOut(
+                label=label,
+                price=float(price),
+                selected=bool(entry.get("selected")),
+            )
+        )
+    return options
+
+
+def _normalise_size_label(value: str | None) -> str | None:
+    if value is None:
+        return None
+    label = value.strip()
+    return label or None
 
 
 class CompetitorService:
@@ -131,24 +164,24 @@ class CompetitorService:
         now = datetime.now(UTC)
         ttl = timedelta(hours=get_settings().competitor_price_ttl_hours)
         change = change or self._changes({row.id}).get(row.id)
-        # Manual values always win over fetched ones (and over the future
-        # automatic name-based search): a fresh manual price/in-stock is effective.
+        # A fresh fetched price always wins; a manual value is the fallback for
+        # when the store could not be fetched (or its price went stale).
         manual_fresh = (
             row.manual_updated_at is not None and now - _aware(row.manual_updated_at) <= ttl
         )
         fetched_fresh = row.last_success_at is not None and now - _aware(row.last_success_at) <= ttl
-        if manual_fresh and row.manual_price is not None:
-            price, currency = row.manual_price, row.manual_currency
-            fresh = True
-        elif fetched_fresh and row.fetched_price is not None:
+        if fetched_fresh and row.fetched_price is not None:
             price, currency = row.fetched_price, row.fetched_currency
+            fresh = True
+        elif manual_fresh and row.manual_price is not None:
+            price, currency = row.manual_price, row.manual_currency
             fresh = True
         else:
             price, currency, fresh = None, None, False
-        if manual_fresh and row.manual_in_stock is not None:
-            in_stock = row.manual_in_stock
-        elif fetched_fresh:
+        if fetched_fresh:
             in_stock = row.fetched_in_stock
+        elif manual_fresh and row.manual_in_stock is not None:
+            in_stock = row.manual_in_stock
         else:
             in_stock = None
         return CompetitorListingOut(
@@ -156,6 +189,8 @@ class CompetitorService:
             product_id=row.product_id,
             store=row.store,  # type: ignore[arg-type]
             url=row.url,
+            size_label=row.size_label,
+            size_options=_parse_size_options(row.size_options),
             is_active=row.is_active,
             status=row.status,  # type: ignore[arg-type]
             fetched_price=float(row.fetched_price) if row.fetched_price is not None else None,
@@ -203,10 +238,15 @@ class CompetitorService:
     def prices_for_products(self, product_ids: set[int]) -> dict[int, list[CompetitorPriceOut]]:
         rows = self._repo.list_for_products(product_ids)
         changes = self._changes({row.id for row in rows})
+        now = datetime.now(UTC)
+        ttl = timedelta(hours=get_settings().competitor_price_ttl_hours)
         output: dict[int, list[CompetitorPriceOut]] = {}
         for row in rows:
             change = changes.get(row.id)
             detail = self._out(row, change)
+            fetched_fresh = (
+                row.last_success_at is not None and now - _aware(row.last_success_at) <= ttl
+            )
             output.setdefault(row.product_id, []).append(
                 CompetitorPriceOut(
                     id=row.id,
@@ -219,6 +259,7 @@ class CompetitorService:
                     is_fresh=detail.price_is_fresh,
                     is_manual=(
                         detail.price_is_fresh
+                        and not (fetched_fresh and row.fetched_price is not None)
                         and row.manual_price is not None
                         and row.manual_updated_at is not None
                         and detail.effective_price == float(row.manual_price)
@@ -246,11 +287,15 @@ class CompetitorService:
             url = validate_url(payload.url, payload.store)
         except ValueError as exc:
             raise InvalidCompetitorProductError(str(exc)) from exc
+        size_label = _normalise_size_label(payload.size_label)
+        if size_label is not None and payload.store != "digifresh":
+            raise InvalidCompetitorProductError("انتخاب سایز فقط برای لینک دیجی‌فرش مجاز است")
         row = self._repo.add(
             CompetitorListing(
                 product_id=product_id,
                 store=payload.store,
                 url=url,
+                size_label=size_label,
                 is_active=True,
                 status="pending",
             )
@@ -264,6 +309,10 @@ class CompetitorService:
         values = payload.model_dump(exclude_unset=True)
         target_store = values.get("store") or row.store
         target_url = values.get("url") or row.url
+        size_given = "size_label" in values
+        size_label = _normalise_size_label(values.get("size_label")) if size_given else None
+        if size_label is not None and target_store != "digifresh":
+            raise InvalidCompetitorProductError("انتخاب سایز فقط برای لینک دیجی‌فرش مجاز است")
         if "store" in values or "url" in values:
             product = self._repo.product(row.product_id)
             allowed = stores_for_top_group(product.top_group) if product else DEFAULT_STORES
@@ -285,6 +334,8 @@ class CompetitorService:
                     raise InvalidCompetitorProductError("برای این فروشگاه قبلاً یک لینک ثبت شده است")
                 row.store = target_store
                 row.url = target_url
+                row.size_label = None
+                row.size_options = None
                 row.status = "pending"
                 row.fetched_price = None
                 row.fetched_currency = None
@@ -293,6 +344,20 @@ class CompetitorService:
                 row.manual_updated_at = None
                 # Observations describe the old product; never mix them into
                 # the new link's daily change.
+                row.price_observations.clear()
+        if size_given:
+            if size_label != row.size_label:
+                row.size_label = size_label
+                # The stored price/observations belong to the previous size.
+                row.status = "pending"
+                row.fetched_price = None
+                row.fetched_currency = None
+                row.fetched_in_stock = None
+                row.last_success_at = None
+                row.last_error = None
+                # A brand-new selection must be checkable immediately, even if
+                # the previous check was just now.
+                row.last_checked_at = None
                 row.price_observations.clear()
         manual_fields_changed = any(
             key in values for key in ("manual_price", "manual_currency", "manual_in_stock")

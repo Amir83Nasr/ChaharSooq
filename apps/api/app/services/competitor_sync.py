@@ -1,12 +1,10 @@
-"""Bulk competitor-price refresh — one background run over every active link.
+"""Bulk competitor-price refresh.
 
-Per-listing politeness throttling is bypassed (the user asked for a bulk
-refresh); the store-level slot in ``fetch_competitor_price`` still spaces
-external requests. Links from different stores are checked concurrently so
-one slow store does not serialize the whole run, but each fetch still waits
-for its store's slot under ``competitor_prices._lock``. Per-item failures are
-recorded on the row and counted, never aborting the run — only an unexpected
-crash marks the run as failed.
+Links from different stores are checked concurrently so one slow store does
+not serialize the whole run, but each fetch still waits for its store's slot
+under ``competitor_prices._lock``. Per-item failures are recorded on the row
+and counted, never aborting the run — only an unexpected crash marks the run
+as failed.
 """
 
 from __future__ import annotations
@@ -29,9 +27,9 @@ log = logging.getLogger("charsooq.competitors")
 
 LOCK_SECONDS = 30 * 60
 # One worker per store group; the store set is small and fixed by the catalog
-# sections (digikala, technolife, sofa, digifresh, torob). Spacing inside a
+# sections (digikala, technolife, sofa, digifresh). Spacing inside a
 # store still comes from its own politeness slot, so overlapping stores is safe.
-MAX_WORKERS = 5
+MAX_WORKERS = 4
 
 
 class CompetitorSyncBusyError(Exception):

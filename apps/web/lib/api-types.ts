@@ -60,7 +60,6 @@ export type CompetitorStore =
   | "technolife"
   | "sofa"
   | "digifresh"
-  | "torob"
   | "other"
 export type CompetitorCurrency = "IRR" | "IRT"
 export type CompetitorStatus =
@@ -72,11 +71,23 @@ export type CompetitorStatus =
   | "failed"
   | "manual"
 
+export interface CompetitorSizeOption {
+  /** Size label exactly as shown on the DigiFresh page. */
+  label: string
+  /** Toman price of this size at the last check. */
+  price: number
+  selected: boolean
+}
+
 export interface CompetitorListing {
   id: number
   product_id: number
   store: CompetitorStore
   url: string
+  /** DigiFresh only: the carpet size this link tracks. */
+  size_label: string | null
+  /** DigiFresh only: the page's size options at the last check. */
+  size_options: CompetitorSizeOption[]
   is_active: boolean
   status: CompetitorStatus
   fetched_price: number | null

@@ -8,6 +8,13 @@ import { BusyLabel } from "@workspace/ui/primitives/busy-label"
 import { BusyRefreshIcon } from "@workspace/ui/primitives/busy-refresh-icon"
 import { Button } from "@workspace/ui/primitives/button"
 import { Input } from "@workspace/ui/primitives/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/primitives/select"
 import { Skeleton } from "@workspace/ui/primitives/skeleton"
 import { toast } from "@workspace/ui/primitives/sonner"
 import { Price } from "@workspace/ui/persian/price"
@@ -31,7 +38,6 @@ const STORE_LABELS: Record<CompetitorStore, string> = {
   digikala: "دیجی‌کالا",
   technolife: "تکنولایف",
   sofa: "سوفا",
-  torob: "ترب",
   digifresh: "دیجی‌فرش",
   other: "سایر فروشگاه‌ها",
 }
@@ -41,7 +47,6 @@ const STORE_URL_PLACEHOLDERS: Record<CompetitorStore, string> = {
   technolife: "مثلاً https://www.technolife.ir/product/…",
   sofa: "مثلاً https://sofamobl.com/product/…",
   digifresh: "مثلاً https://digifarsh.com/product/…",
-  torob: "مثلاً https://torob.com/p/…",
   other: "مثلاً https://example.com/product/…",
 }
 
@@ -63,11 +68,6 @@ function isUrlMatchingStore(url: string, store: CompetitorStore): boolean {
       return hostname === "sofamobl.com" || hostname === "www.sofamobl.com"
     if (store === "digifresh")
       return hostname === "digifarsh.com" || hostname === "www.digifarsh.com"
-    if (store === "torob") {
-      if (hostname !== "torob.com" && hostname !== "www.torob.com") return false
-      // Torob robots.txt disallows /search/; only product pages are fetched.
-      return new URL(raw).pathname.startsWith("/p/")
-    }
     return true
   } catch {
     return true
@@ -129,6 +129,7 @@ function FilledSlotCard({
   canEdit,
   onLinkUpdate,
   onCheck,
+  onSizeChange,
   onDelete,
 }: {
   listing: CompetitorListing
@@ -136,6 +137,7 @@ function FilledSlotCard({
   canEdit: boolean
   onLinkUpdate: (url: string) => void
   onCheck: (url: string) => void
+  onSizeChange: (label: string) => void
   onDelete: () => void
 }) {
   const [url, setUrl] = useState(listing.url)
@@ -271,6 +273,59 @@ function FilledSlotCard({
           </p>
         </div>
       </div>
+
+      {listing.store === "digifresh" ? (
+        canEdit && listing.size_options.length > 0 ? (
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium text-muted-foreground">
+              سایز فرش
+            </p>
+            <Select
+              value={listing.size_label}
+              onValueChange={(value) => {
+                if (
+                  typeof value === "string" &&
+                  value !== "" &&
+                  value !== listing.size_label
+                ) {
+                  onSizeChange(value)
+                }
+              }}
+              disabled={busy}
+            >
+              <SelectTrigger
+                className="w-full sm:w-64"
+                aria-label="انتخاب سایز فرش"
+              >
+                <SelectValue>
+                  {(value: string | null) => value || "انتخاب سایز"}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent align="start">
+                {listing.size_options.map((option) => (
+                  <SelectItem key={option.label} value={option.label}>
+                    <span className="min-w-0 flex-1 truncate">
+                      {option.label}
+                    </span>
+                    <Price value={option.price} />
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        ) : listing.size_label ? (
+          <p className="text-xs text-muted-foreground">
+            سایز فرش:{" "}
+            <span className="font-medium text-foreground">
+              {listing.size_label}
+            </span>
+          </p>
+        ) : canEdit ? (
+          <p className="text-[11px] leading-4 text-muted-foreground">
+            سایزهای صفحه پس از یک بررسی موفق لینک نمایش داده می‌شوند.
+          </p>
+        ) : null
+      ) : null}
 
       {!canEdit && listing.last_checked_at ? (
         <p className="text-[11px] text-muted-foreground">
@@ -519,7 +574,11 @@ export function ProductCompetitorPrices({
     if (!loading) onListingsChanged?.(listings)
   }, [listings, loading, onListingsChanged])
 
-  async function mutate(id: number, action: () => Promise<CompetitorListing>) {
+  async function mutate(
+    id: number,
+    action: () => Promise<CompetitorListing>,
+    successMessage = "لینک رقیب به‌روزرسانی شد."
+  ): Promise<boolean> {
     setBusyKey(id)
     try {
       const updated = await action()
@@ -527,9 +586,11 @@ export function ProductCompetitorPrices({
         current.map((listing) => (listing.id === id ? updated : listing))
       )
       onChanged?.()
-      toast.success("لینک رقیب به‌روزرسانی شد.")
+      toast.success(successMessage)
+      return true
     } catch (err) {
       toast.error(toPersianError(err))
+      return false
     } finally {
       setBusyKey(null)
     }
@@ -724,6 +785,18 @@ export function ProductCompetitorPrices({
                     }
                     return api.checkCompetitorListing(listing.id)
                   })
+                }
+                onSizeChange={(label) =>
+                  void mutate(
+                    listing.id,
+                    async () => {
+                      await api.updateCompetitorListing(listing.id, {
+                        size_label: label,
+                      })
+                      return api.checkCompetitorListing(listing.id)
+                    },
+                    "سایز فرش ذخیره شد."
+                  )
                 }
                 onDelete={() => void removeListing(listing.id)}
               />

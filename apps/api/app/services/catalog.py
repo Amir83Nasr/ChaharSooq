@@ -1,4 +1,4 @@
-"""Category service — thin wrapper over CategoryRepository."""
+"""Catalog services — thin wrappers over the catalog repositories."""
 
 from __future__ import annotations
 
@@ -6,8 +6,8 @@ from typing import Literal
 
 from sqlalchemy.orm import Session
 
-from app.models import Category
-from app.repositories import CategoryRepository
+from app.models import Category, SaleType
+from app.repositories import CategoryRepository, SaleTypeRepository
 from app.schemas import CategoryIn
 
 
@@ -30,3 +30,11 @@ class CategoryService:
             return "in_use"
         self._repos.delete(category)
         return category
+
+
+class SaleTypeService:
+    def __init__(self, session: Session) -> None:
+        self._repos = SaleTypeRepository(session)
+
+    def list(self) -> list[SaleType]:
+        return self._repos.list()

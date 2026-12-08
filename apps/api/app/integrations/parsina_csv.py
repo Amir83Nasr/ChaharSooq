@@ -22,7 +22,7 @@ import json
 from pathlib import Path
 from typing import Any, Literal
 
-from app.integrations.parsina import unit_titles_from_rows
+from app.integrations.parsina import SaleTypeRow, sale_type_rows, unit_titles_from_rows
 
 # Titles for the unit ids of the older CSV export, from the counting-units
 # endpoint in `data/units.json` (the same Id/Title map the live sync uses).
@@ -43,10 +43,14 @@ class CsvSourceError(Exception):
 
 
 def _normalise(raw: dict[str, Any]) -> dict[str, Any]:
-    return {
+    row = {
         (key or "").strip(): value.strip() if isinstance(value, str) else value
         for key, value in raw.items()
     }
+    # The fixture mirrors the production default: prices come from the cash
+    # sale type (1 = نقدی). Rows that carry their own id keep it.
+    row.setdefault("saleTypeId", 1)
+    return row
 
 
 def _unit_id(raw: Any) -> int | None:
@@ -124,6 +128,16 @@ class CsvCommoditySource:
     def is_full_catalog(self) -> bool:
         # The dev fixture is the complete development mirror.
         return True
+
+    def sale_types(self) -> list[SaleTypeRow]:
+        """Optional saved `/BaseInfo/SaleTypes` response beside the catalog dump."""
+        path = self._path.with_name("sale_types.json")
+        if not path.is_file():
+            return []
+        try:
+            return sale_type_rows(_json_envelope(path)["rows"])
+        except CsvSourceError:
+            return []
 
     def fetch(self) -> tuple[list[dict[str, Any]], int | None, dict[int, str]]:
         """Raw rows + reported total + unit titles (see module docstring)."""

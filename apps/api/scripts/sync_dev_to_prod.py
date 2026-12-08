@@ -184,6 +184,7 @@ def _assign_product(target: Product, source: Product, category_id: int | None) -
     target.sub_group_name = source.sub_group_name
     target.unit_id = source.unit_id
     target.unit_name = source.unit_name
+    target.sale_type_id = source.sale_type_id
     target.weight = source.weight
     target.is_special = source.is_special
     target.is_active = source.is_active

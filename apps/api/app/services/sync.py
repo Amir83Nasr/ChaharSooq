@@ -34,6 +34,7 @@ from app.integrations.parsina import (
     ParsinaError,
     ParsinaNetworkError,
     ParsinaResponseError,
+    SaleTypeRow,
     parse_commodity,
 )
 from app.integrations.parsina_csv import CsvSourceError
@@ -43,8 +44,8 @@ from app.integrations.sources import (
     SourceLabel,
     build_commodity_source,
 )
-from app.models import ParsinaSyncState, Product
-from app.repositories import ProductRepository, SyncStateRepository
+from app.models import ParsinaSyncState, Product, SaleType
+from app.repositories import ProductRepository, SaleTypeRepository, SyncStateRepository
 from app.services.parsina_connection import resolve_parsina_settings
 
 if TYPE_CHECKING:
@@ -129,6 +130,7 @@ class ProductSyncService:
         self._source = source or self._default_source(settings, transport)
         self._sync_state = SyncStateRepository(session)
         self._products = ProductRepository(session)
+        self._sale_types = SaleTypeRepository(session)
 
     def _default_source(
         self,
@@ -178,8 +180,8 @@ class ProductSyncService:
         """
         now = datetime.now(UTC)
         try:
-            rows, units = self._fetch()
-            result = self._apply(rows, units, now)
+            rows, units, sale_types = self._fetch()
+            result = self._apply(rows, units, sale_types, now)
         except Exception as exc:  # noqa: BLE001 — record, then let the caller classify
             self._fail(now, exc)
             raise
@@ -218,7 +220,7 @@ class ProductSyncService:
 
     # ── FETCH / VALIDATE ─────────────────────────────────────
 
-    def _fetch(self) -> tuple[list[CommodityRow], dict[int, str]]:
+    def _fetch(self) -> tuple[list[CommodityRow], dict[int, str], list[SaleTypeRow]]:
         raw_rows, reported_total, units = self._source.fetch()
         if reported_total is not None and reported_total != len(raw_rows):
             raise ParsinaResponseError(
@@ -226,7 +228,7 @@ class ProductSyncService:
             )
         if not raw_rows:
             raise ParsinaResponseError("منبع داده فهرست کالایی خالی برگرداند")
-        return self._normalize(raw_rows), units
+        return self._normalize(raw_rows), units, self._source.sale_types()
 
     def _normalize(self, raw_rows: list[object]) -> list[CommodityRow]:
         rows: list[CommodityRow] = []
@@ -246,8 +248,16 @@ class ProductSyncService:
         self,
         rows: list[CommodityRow],
         units: dict[int, str],
+        sale_types: list[SaleTypeRow],
         now: datetime,
     ) -> SyncResult:
+        if sale_types:
+            self._sale_types.upsert(
+                [
+                    SaleType(id=row.id, code=row.code, title=row.title, synced_at=now)
+                    for row in sale_types
+                ]
+            )
         ids = {row.good_id for row in rows}
         existing = self._products.by_external_ids(ids)
         created = updated = 0
@@ -309,6 +319,7 @@ class ProductSyncService:
         product.number_in_box = row.number_in_box
         product.number_in_pack = row.number_in_pack
         product.ware_remain = row.ware_remain
+        product.sale_type_id = row.sale_type_id
 
     # ── FAILURE ──────────────────────────────────────────────
 

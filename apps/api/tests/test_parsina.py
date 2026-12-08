@@ -25,7 +25,7 @@ from app.integrations.parsina import (
     parse_commodity,
     unit_titles_from_rows,
 )
-from app.models import Product
+from app.models import Product, SaleType
 from app.models.parsina import ParsinaSyncState
 from app.repositories import SyncStateRepository
 from app.repositories.sync import _acquired_by_us
@@ -86,9 +86,16 @@ def _good(good_id: int, code: str, name: str, sale: Any = 1000, remain: Any = 3)
 class FakeParsina:
     """MockTransport handler with token rotation + request log."""
 
-    def __init__(self, goods: list[dict[str, Any]] | dict[str, Any], *, expire_first: bool = False):
+    def __init__(
+        self,
+        goods: list[dict[str, Any]] | dict[str, Any],
+        *,
+        expire_first: bool = False,
+        sale_types: list[dict[str, Any]] | None = None,
+    ):
         self.goods = goods
         self.expire_first = expire_first
+        self.sale_types = sale_types
         self.requests: list[httpx.Request] = []
         self.auth_calls = 0
 
@@ -110,6 +117,12 @@ class FakeParsina:
             return httpx.Response(
                 200,
                 json={"isSuccess": True, "data": [{"id": 7, "Title": "عدد"}], "total": 1},
+            )
+        if request.url.path.endswith("/BaseInfo/SaleTypes"):
+            rows = self.sale_types or []
+            return httpx.Response(
+                200,
+                json={"isSuccess": True, "data": rows, "total": len(rows)},
             )
         if "LoadByFilter" in request.url.path:
             return httpx.Response(200, json=self.goods)
@@ -138,6 +151,46 @@ def test_client_sends_bearer_and_parses_envelope() -> None:
     assert rows[0]["goodId"] == 1
     assert fake.auth_calls == 1
     assert fake.requests[-1].headers["Authorization"] == "Bearer token-1"
+
+
+def test_client_parses_sale_types() -> None:
+    fake = FakeParsina(
+        _goods(),
+        sale_types=[
+            {"id": 1, "code": 1, "title": "نقدی"},
+            {"id": 7, "code": 3, "title": "9 ماهه"},
+        ],
+    )
+    with ParsinaClient(SETTINGS, transport=httpx.MockTransport(fake)) as client:
+        rows = client.sale_types()
+    assert [(row.id, row.code, row.title) for row in rows] == [
+        (1, 1, "نقدی"),
+        (7, 3, "9 ماهه"),
+    ]
+
+
+def test_sync_uses_cash_sale_type_and_stores_reference_rows(session: Session) -> None:
+    fake = FakeParsina(
+        _goods(_good(1, "A-1", "یک")),
+        sale_types=[{"id": 1, "code": 1, "Title": "نقدی"}],
+    )
+    ProductSyncService(session, settings=SETTINGS, transport=httpx.MockTransport(fake)).run()
+
+    product = session.execute(select(Product).where(Product.external_id == 1)).scalar_one()
+    assert product.sale_type_id == 1
+    assert any(req.url.params.get("Saletype") == "1" for req in fake.requests)
+    stored = session.execute(select(SaleType)).scalars().all()
+    assert [(row.id, row.title) for row in stored] == [(1, "نقدی")]
+
+
+def test_sale_types_endpoint_lists_reference_rows(client: TestClient, session: Session) -> None:
+    login(client)
+    session.add(SaleType(id=1, code=1, title="نقدی", synced_at=datetime.now(UTC)))
+    session.commit()
+
+    response = client.get("/api/v1/sale-types")
+    assert response.status_code == 200
+    assert response.json() == [{"id": 1, "code": 1, "title": "نقدی"}]
 
 
 def test_client_refreshes_token_once_on_401() -> None:

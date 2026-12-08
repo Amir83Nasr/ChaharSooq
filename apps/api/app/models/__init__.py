@@ -4,7 +4,7 @@ from app.models.ai import AIConfig
 from app.models.analysis import ProductAnalysisReport
 from app.models.auth import Admin
 from app.models.backup import BackupRecord, BackupState
-from app.models.catalog import Category, Product
+from app.models.catalog import Category, Product, SaleType
 from app.models.competitor import (
     CompetitorListing,
     CompetitorPriceObservation,
@@ -28,6 +28,7 @@ __all__ = [
     "CompetitorSyncState",
     "ParsinaSyncState",
     "Product",
+    "SaleType",
     "Setting",
     "SuggestedPriceFormula",
 ]

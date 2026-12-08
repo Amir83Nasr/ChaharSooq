@@ -4,7 +4,7 @@ from app.repositories.ai import AIConfigRepository
 from app.repositories.analysis import ProductAnalysisReportRepository
 from app.repositories.auth import AdminRepository, AdminSessionRepository
 from app.repositories.backups import BackupRepository
-from app.repositories.catalog import CategoryRepository
+from app.repositories.catalog import CategoryRepository, SaleTypeRepository
 from app.repositories.competitor import CompetitorRepository
 from app.repositories.competitor_sync import CompetitorSyncStateRepository
 from app.repositories.products import (
@@ -28,6 +28,7 @@ __all__ = [
     "ProductFilters",
     "ProductRepository",
     "ProductSort",
+    "SaleTypeRepository",
     "SHOW_ALL_MAX",
     "SettingsRepository",
     "SuggestedPriceFormulaRepository",

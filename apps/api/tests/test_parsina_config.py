@@ -102,7 +102,7 @@ def test_client_uses_the_normalized_base_url() -> None:
         client.commodities()
     assert seen == [
         "http://172.30.1.2/Api/V1/Account",
-        "http://172.30.1.2/Api/V1/Commodity",
+        "http://172.30.1.2/Api/V1/commodity/LoadByFilter?Saletype=1",
     ]
 
 

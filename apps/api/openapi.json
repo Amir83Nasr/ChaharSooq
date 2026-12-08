@@ -2222,6 +2222,47 @@
         ]
       }
     },
+    "/api/v1/sale-types": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "List sale types",
+        "description": "Parsina sale types (نوع فروش) refreshed by the catalog sync, ordered by id. A product's `sale_type_id` points at one of these rows.",
+        "operationId": "list_sale_types",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SaleTypeOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Sale Types"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, or invalid session cookie (`unauthorized`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/products/{product_id}/competitors": {
       "get": {
         "tags": [
@@ -6504,6 +6545,18 @@
             ],
             "title": "Unit Name"
           },
+          "sale_type_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sale Type Id",
+            "description": "Parsina sale type (نوع فروش) the stored price belongs to; null when the catalog was synced without a sale-type filter."
+          },
           "is_active": {
             "type": "boolean",
             "title": "Is Active",
@@ -6715,6 +6768,36 @@
           "suggested_price_change",
           "stock"
         ]
+      },
+      "SaleTypeOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "SaleTypeOut",
+        "description": "Parsina sale type (نوع فروش); `id` is the value stored on a product."
       },
       "SettingsOut": {
         "properties": {
@@ -7202,6 +7285,10 @@
     {
       "name": "Categories",
       "description": "Category management with an in-use delete guard."
+    },
+    {
+      "name": "Catalog",
+      "description": "Read-only Parsina reference data such as sale types."
     },
     {
       "name": "Competitors",

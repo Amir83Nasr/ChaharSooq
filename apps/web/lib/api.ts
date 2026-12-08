@@ -39,6 +39,7 @@ import type {
   ProductPage,
   ProductPinUpdate,
   ProductPriceBoundsUpdate,
+  SaleTypeOut,
   SettingsOut,
   SettingsUpdate,
   SyncRun,
@@ -515,6 +516,9 @@ export const api = {
   },
   categories() {
     return request<CategoryOut[]>("/api/v1/categories")
+  },
+  saleTypes() {
+    return request<SaleTypeOut[]>("/api/v1/sale-types")
   },
   createCategory(name: string) {
     return request<CategoryOut>("/api/v1/categories", {

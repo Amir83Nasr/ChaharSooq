@@ -1,0 +1,14 @@
+{
+  "isSuccess": true,
+  "statusCode": "Success",
+  "message": null,
+  "data": [
+    { "id": 1, "code": 1, "title": "نقدی" },
+    { "id": 2, "code": 2, "title": "12 ماهه" },
+    { "id": 7, "code": 3, "title": "9 ماهه" },
+    { "id": 8, "code": 4, "title": "6 ماهه" },
+    { "id": 9, "code": 5, "title": "3 ماهه" },
+    { "id": 10, "code": 6, "title": "شرایطی خاص" }
+  ],
+  "total": 6
+}

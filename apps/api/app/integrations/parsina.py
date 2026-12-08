@@ -5,6 +5,7 @@ Contract (docs/integrations/parsina-api.pdf):
   GET  {base}/Commodity                    list of goods
   GET  {base}/commodity/LoadByFilter?Ware&Saletype&Id
   GET  {base}/BaseInfo/UnitCount           counting units (legacy alias below)
+  GET  {base}/BaseInfo/SaleTypes           sale types (نوع فروش: id, code, title)
   GET  {base}/SaleFactor?fromDate&toDate   sales invoices (Jalali date range)
   GET  {base}/SaleFactor/{id}              sales invoice with Details[]
   GET  {base}/buyFactor?fromDate&toDate    purchase invoices (Jalali date range)
@@ -159,6 +160,7 @@ class CommodityRow:
     sale_price: Decimal | None
     remain: Decimal | None
     ware_remain: Decimal | None
+    sale_type_id: int | None
 
 
 def _decimal(raw: Any) -> Decimal | None:
@@ -219,6 +221,35 @@ def unit_titles_from_rows(rows: Any) -> dict[int, str]:
     return out
 
 
+@dataclass(frozen=True)
+class SaleTypeRow:
+    """One Parsina sale type (نوع فروش). `id` is the `Saletype` filter value."""
+
+    id: int
+    code: int | None
+    title: str
+
+
+def sale_type_rows(rows: Any) -> list[SaleTypeRow]:
+    """Normalize `/BaseInfo/SaleTypes` rows; unusable rows are skipped."""
+    out: list[SaleTypeRow] = []
+    for raw in rows:
+        if not isinstance(raw, dict):
+            continue
+        row = cast("dict[str, Any]", raw)
+        sale_type_id = integer(field(row, "id", "saleTypeId", "sale_type_id"))
+        title = _str(field(row, "Title", "title"))
+        if sale_type_id is not None and sale_type_id > 0 and title:
+            out.append(
+                SaleTypeRow(
+                    id=sale_type_id,
+                    code=integer(field(row, "code")),
+                    title=title,
+                )
+            )
+    return out
+
+
 def _as_bool(raw: Any) -> bool:
     """JSON sends real booleans; the dev CSV sends "true"/"false" strings."""
     if isinstance(raw, bool):
@@ -259,6 +290,7 @@ def parse_commodity(raw: Any) -> CommodityRow | None:
         sale_price=_decimal(record.get("salePrice")),
         remain=_decimal(record.get("remain")),
         ware_remain=_decimal(record.get("wareRemain")),
+        sale_type_id=integer(record.get("saleTypeId")),
     )
 
 
@@ -461,10 +493,12 @@ class ParsinaClient:
         """
         settings = self._settings
         if settings.parsina_ware_id is not None or settings.parsina_sale_type_id is not None:
-            params = {
-                "Ware": settings.parsina_ware_id,
-                "Saletype": settings.parsina_sale_type_id,
-            }
+            # Only send filters that are set; `Ware=` would be a bogus id.
+            params: dict[str, Any] = {}
+            if settings.parsina_ware_id is not None:
+                params["Ware"] = settings.parsina_ware_id
+            if settings.parsina_sale_type_id is not None:
+                params["Saletype"] = settings.parsina_sale_type_id
             body = self._request("GET", "/commodity/LoadByFilter", params=params)
         else:
             body = self._request("GET", "/Commodity")
@@ -505,3 +539,8 @@ class ParsinaClient:
         if data is None:
             return []
         raise ParsinaResponseError("فیلد data در پاسخ واحدهای شمارش پارسینا نامعتبر است")
+
+    def sale_types(self) -> list[SaleTypeRow]:
+        """Raw `/BaseInfo/SaleTypes` rows (id, code, title)."""
+        body = self._request("GET", "/BaseInfo/SaleTypes")
+        return sale_type_rows(self._data_list(body))

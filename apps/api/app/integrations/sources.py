@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 from app.core.config import ParsinaSettings, Settings
 from app.integrations.dev_db import DevDatabaseCommoditySource
-from app.integrations.parsina import ParsinaClient
+from app.integrations.parsina import ParsinaClient, ParsinaError, SaleTypeRow
 from app.integrations.parsina_csv import CsvCommoditySource
 
 if TYPE_CHECKING:
@@ -42,6 +42,10 @@ class CommoditySource(Protocol):
 
     def fetch(self) -> tuple[list[Any], int | None, dict[int, str]]: ...
 
+    def sale_types(self) -> list[SaleTypeRow]:
+        """Reference rows for the sale-type table; best-effort, may be empty."""
+        ...
+
 
 class ParsinaCommoditySource:
     def __init__(
@@ -60,17 +64,31 @@ class ParsinaCommoditySource:
 
     @property
     def is_full_catalog(self) -> bool:
-        # LoadByFilter (Ware/Saletype) scopes results; deactivating products
-        # outside that scope from a scoped response would be unsafe.
-        return (
-            self._settings.parsina_ware_id is None and self._settings.parsina_sale_type_id is None
-        )
+        # Only the warehouse filter narrows the product set. `Saletype` selects
+        # which price tier each row carries (default 1 = نقدی), so it is always
+        # present and must not disable missing-row deactivation.
+        return self._settings.parsina_ware_id is None
 
     def fetch(self) -> tuple[list[Any], int | None, dict[int, str]]:
         with ParsinaClient(self._settings, transport=self._transport) as client:
             rows, total = client.commodities()
             units = client.units()
+        sale_type_id = self._settings.parsina_sale_type_id
+        if sale_type_id is not None:
+            # LoadByFilter returned this tier's `salePrice`; stamp the row so
+            # the stored price records which sale type it belongs to.
+            for row in rows:
+                if isinstance(row, dict):
+                    row["saleTypeId"] = sale_type_id
         return rows, total, units
+
+    def sale_types(self) -> list[SaleTypeRow]:
+        try:
+            with ParsinaClient(self._settings, transport=self._transport) as client:
+                return client.sale_types()
+        except ParsinaError:
+            # Reference data only; a failure must not abort the catalog sync.
+            return []
 
 
 def build_commodity_source(

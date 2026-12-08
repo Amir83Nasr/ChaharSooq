@@ -7,6 +7,13 @@ export interface CategoryOut {
   created_at: string
 }
 
+/** Parsina sale type (نوع فروش); products point at one by `id`. */
+export interface SaleTypeOut {
+  id: number
+  code: number | null
+  title: string
+}
+
 export type ProductSort =
   | "category"
   | "alphabetical"
@@ -39,6 +46,8 @@ export interface ProductOut {
   top_group: TopGroup | null
   sub_group_name: string | null
   unit_name: string | null
+  /** Parsina sale type the stored price belongs to; null without a filter. */
+  sale_type_id: number | null
   is_active: boolean
   category: CategoryOut | null
   synced_at: string | null

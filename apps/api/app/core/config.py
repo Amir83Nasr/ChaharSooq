@@ -588,7 +588,9 @@ class ParsinaSettings(SecretFileSettings):
     parsina_org_id: int | None = Field(default=None)
     parsina_year: int | None = Field(default=None)
     parsina_ware_id: int | None = Field(default=None, description="optional LoadByFilter Ware")
-    parsina_sale_type_id: int | None = Field(default=None, description="optional Saletype")
+    # Prices are read per sale type (LoadByFilter Saletype); the main table uses
+    # the cash tier (1 = نقدی) unless an environment overrides it.
+    parsina_sale_type_id: int | None = Field(default=1, description="LoadByFilter Saletype")
     parsina_timeout_seconds: float = Field(default=15.0, gt=0)
     parsina_sync_interval_minutes: int = Field(default=1440, ge=1)
     parsina_sync_enabled: bool = Field(default=True)

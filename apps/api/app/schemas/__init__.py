@@ -24,6 +24,7 @@ from app.schemas.catalog import (
     ProductPinUpdate,
     ProductPriceBoundsUpdate,
     ProductPricingModeUpdate,
+    SaleTypeOut,
     SyncRunOut,
     SyncStatusOut,
 )
@@ -85,6 +86,7 @@ __all__ = [
     "ProductPricingModeUpdate",
     "ProductPriceBoundsUpdate",
     "PricingMode",
+    "SaleTypeOut",
     "SettingsOut",
     "SettingsUpdateIn",
     "SuggestedPriceFormulaIn",

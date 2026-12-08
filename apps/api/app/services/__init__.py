@@ -16,7 +16,7 @@ from app.services.backups import (
     UploadTooLargeError,
 )
 from app.services.cardex import CardexProductNotFoundError, ProductCardexService
-from app.services.catalog import CategoryService
+from app.services.catalog import CategoryService, SaleTypeService
 from app.services.dashboard import DashboardService
 from app.services.exports import (
     EXPORT_TOO_LARGE_MESSAGE,
@@ -80,6 +80,7 @@ __all__ = [
     "CannotDeleteOwnerError",
     "CannotDeleteSelfError",
     "CategoryService",
+    "SaleTypeService",
     "DashboardService",
     "EXPORT_TOO_LARGE_MESSAGE",
     "ExportService",

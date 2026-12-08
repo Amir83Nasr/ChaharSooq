@@ -29,6 +29,23 @@ class Category(Base):
     products: Mapped[list["Product"]] = relationship(back_populates="category")
 
 
+class SaleType(Base):
+    """Parsina sale type (نوع فروش) — the price tier a product's price belongs to.
+
+    `id` is Parsina's `id` (the value `LoadByFilter?Saletype=` accepts), and
+    `code` is its display code. Reference rows are refreshed by the catalog sync.
+    """
+
+    __tablename__ = "sale_types"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    code: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    synced_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
 class Product(Base):
     """Local mirror of an accounting product — `external_id` is Parsina's goodId.
 
@@ -96,6 +113,9 @@ class Product(Base):
     sub_group_name: Mapped[str | None] = mapped_column(String(200), nullable=True, default=None)
     unit_id: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     unit_name: Mapped[str | None] = mapped_column(String(120), nullable=True, default=None)
+    # Sale type (price tier) the stored `price` was fetched under; null when the
+    # catalog was read without a sale-type filter. See `SaleType`.
+    sale_type_id: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     weight: Mapped[Decimal | None] = mapped_column(Numeric(18, 3), nullable=True, default=None)
     is_special: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)

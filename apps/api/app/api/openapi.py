@@ -45,6 +45,7 @@ TAGS_METADATA: list[dict[str, Any]] = [
         "description": "Catalog listing, creation, groups, and inventory summary.",
     },
     {"name": "Categories", "description": "Category management with an in-use delete guard."},
+    {"name": "Catalog", "description": "Read-only Parsina reference data such as sale types."},
     {
         "name": "Competitors",
         "description": "Competitor links, manual price overrides, and price checks.",

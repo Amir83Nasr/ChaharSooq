@@ -26,6 +26,16 @@ class CategoryOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class SaleTypeOut(BaseModel):
+    """Parsina sale type (نوع فروش); `id` is the value stored on a product."""
+
+    id: int
+    code: int | None = None
+    title: str
+
+    model_config = {"from_attributes": True}
+
+
 class ProductIn(BaseModel):
     model_config = ConfigDict(
         json_schema_extra={
@@ -73,6 +83,13 @@ class ProductOut(BaseModel):
     )
     sub_group_name: str | None = None
     unit_name: str | None = None
+    sale_type_id: int | None = Field(
+        default=None,
+        description=(
+            "Parsina sale type (نوع فروش) the stored price belongs to; null "
+            "when the catalog was synced without a sale-type filter."
+        ),
+    )
     is_active: bool = Field(default=True, description="False once the source drops the row.")
     pinned: bool = Field(default=False, description="True when the owner pinned this product.")
     category: CategoryOut | None = None

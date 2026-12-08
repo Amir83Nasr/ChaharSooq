@@ -20,6 +20,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
+from app.integrations.parsina import SaleTypeRow
 from app.models.catalog import Product
 
 log = logging.getLogger("charsooq")
@@ -51,6 +52,11 @@ class DevDatabaseCommoditySource:
     def is_full_catalog(self) -> bool:
         # Mirrors the complete active dev catalog (see module docstring).
         return True
+
+    def sale_types(self) -> list[SaleTypeRow]:
+        # The dev catalog has no sale-type reference rows; products still carry
+        # their own `sale_type_id` through `_to_raw`.
+        return []
 
     def fetch(self) -> tuple[list[dict[str, Any]], int | None, dict[int, str]]:
         """Raw Parsina-shaped rows + reported total + unit titles."""
@@ -119,6 +125,7 @@ def _to_raw(product: Product) -> dict[str, Any]:
         "salePrice": _to_rials(product.price),
         "remain": product.stock,
         "wareRemain": product.ware_remain,
+        "saleTypeId": product.sale_type_id,
     }
 
 

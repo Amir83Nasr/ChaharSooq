@@ -155,6 +155,49 @@ def test_csv_source_prefers_saved_units_over_mock_titles(tmp_path: Path) -> None
     assert units == {4: "توپ", 99: "جعبه"}
 
 
+def test_csv_source_reads_saved_sale_types_and_stamps_cash(tmp_path: Path) -> None:
+    path = _write_csv(tmp_path / "products.csv", [_row("1", "A-1", "کالا")])
+    (tmp_path / "sale_types.json").write_text(
+        json.dumps(
+            {
+                "isSuccess": True,
+                "data": [
+                    {"id": 1, "code": 1, "Title": "نقدی"},
+                    {"id": 2, "code": 2, "Title": "۱۲ ماهه"},
+                ],
+                "total": 2,
+            }
+        ),
+        encoding="utf-8",
+    )
+    source = CsvCommoditySource(path)
+
+    assert [(row.id, row.code, row.title) for row in source.sale_types()] == [
+        (1, 1, "نقدی"),
+        (2, 2, "۱۲ ماهه"),
+    ]
+    raw_rows, _total, _units = source.fetch()
+    parsed = parse_commodity(raw_rows[0])
+    assert parsed is not None and parsed.sale_type_id == 1
+
+
+def test_csv_source_without_sale_types_file_returns_empty(tmp_path: Path) -> None:
+    path = _write_csv(tmp_path / "products.csv", [_row("1", "A-1", "کالا")])
+    assert CsvCommoditySource(path).sale_types() == []
+
+
+def test_staging_fixtures_include_sale_types() -> None:
+    source = CsvCommoditySource(Path(__file__).parents[1] / "app" / "fixtures" / "products.json")
+    assert [(row.id, row.code, row.title) for row in source.sale_types()] == [
+        (1, 1, "نقدی"),
+        (2, 2, "12 ماهه"),
+        (7, 3, "9 ماهه"),
+        (8, 4, "6 ماهه"),
+        (9, 5, "3 ماهه"),
+        (10, 6, "شرایطی خاص"),
+    ]
+
+
 _PRODUCTS_FIXTURE = Path(__file__).parents[3] / "data" / "products.json"
 _UNITS_FIXTURE = Path(__file__).parents[3] / "data" / "units.json"
 

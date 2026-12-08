@@ -141,7 +141,9 @@ jobs:
         run: cd apps/api && uv run alembic downgrade base && uv run alembic upgrade head
 
   build:
-    runs-on: ubuntu-latest
+    # Playwright's --with-deps cannot resolve its font packages on the
+    # ubuntu-26.04 image that ubuntu-latest now rolls to.
+    runs-on: ubuntu-24.04
     # Independent of the other checks: e2e does not depend on lint, typing, or
     # the backend suite, so the jobs run together and the release gate waits
     # for all of them instead of stacking their runtimes.

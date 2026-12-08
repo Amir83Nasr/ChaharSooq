@@ -336,11 +336,7 @@ Authorization: Bearer Token
 
 **پارامترهای خروجی**
 
-| پارامتر | نوع داده | توضیحات |
-| ------- | -------- | ------- |
-| id      | integer  | شناسه   |
-| code    | integer  | کد      |
-| Title   | string   | عنوان   |
+- [ ] پارامترنوع دادهتوضیحاتidintegerشناسهcodeintegerکدTitlestringعنوان
 
 <a id="sec-016"></a>
 

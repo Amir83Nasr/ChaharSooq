@@ -221,10 +221,12 @@ def test_json_fixture_uses_real_unit_titles_and_all_prices(tmp_path: Path) -> No
     assert len(unit_titles) == units["total"]
     assert unit_titles[8] == "عدد"
     parsed = [parse_commodity(row) for row in rows]
+    # The live dump includes out-of-stock and zero-priced rows; it must still
+    # parse, keep numeric values, and contain priced products.
     assert all(
-        row is not None and row.sale_price and row.sale_price > 0 and row.remain and row.remain > 0
-        for row in parsed
+        row is not None and row.sale_price is not None and row.remain is not None for row in parsed
     )
+    assert any(row.sale_price and row.sale_price > 0 for row in parsed if row is not None)
 
 
 @pytest.mark.skipif(not _PRODUCTS_FIXTURE.exists(), reason="local Parsina JSON fixture not present")

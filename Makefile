@@ -4,7 +4,7 @@ SHELL := /bin/bash
 
 .PHONY: build check install help help-all doctor doctor-prod \
 	clean clean-build clean-cache format \
-	dev-web dev-api dev-all \
+	dev dev-web dev-api dev-all \
 	db-up db-down db-wait db-migrate db-bootstrap-owner db-seed db-seed-parsina db-seed-demo \
 	db-clear-products db-validate db-sync-dev-to-staging db-seed-demo-staging \
 	sync-dev-to-staging sync-staging dev-to-staging \
@@ -100,21 +100,17 @@ clean-build: ## Remove build output and test artifacts (.next, playwright, cover
 clean: clean-cache clean-build ## @user Remove regenerable caches and build output
 
 # ─── DEV / RUN ────────────────────────────────────────────
-dev-web: ## @user Start frontend dev server (turbo)
+dev: db-migrate ## @user Start backend + frontend together (Turborepo)
 	pnpm dev
+
+dev-web: ## @user Start frontend dev server (turbo)
+	pnpm --filter web dev
 
 dev-api: db-wait ## @user Start backend API with reload (waits for postgres first)
 	# --no-sync: reuse the installed venv offline (`make install` re-syncs).
 	$(UVICORN)
 
-dev-all: db-migrate ## Start backend + frontend together (stops both if either exits)
-	@uv run --no-sync --project apps/api uvicorn app.main:app --app-dir apps/api --host 0.0.0.0 --port 8000 --reload & \
-	api=$$!; \
-	pnpm dev & \
-	web=$$!; \
-	trap 'kill $$api $$web 2>/dev/null' INT TERM EXIT; \
-	while kill -0 $$api 2>/dev/null && kill -0 $$web 2>/dev/null; do sleep 1; done; \
-	echo "dev-all: one server exited - stopping the other"
+dev-all: dev ## Alias for dev (Turbo starts both; stops both on exit)
 
 # ─── DATABASE: DEV ────────────────────────────────────────
 db-up: ## @user Start dev postgres (own container, port 5433)

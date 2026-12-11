@@ -24,6 +24,9 @@ Makefile
 # Tests are never copied into an image; keep them out of the build context too.
 apps/api/tests
 apps/web/e2e
+# Documentation and the generated OpenAPI snapshot are not image inputs.
+**/*.md
+apps/api/openapi.json
 **/*.log
 **/*.tsbuildinfo
 **/Dockerfile*

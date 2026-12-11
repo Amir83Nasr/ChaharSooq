@@ -23,6 +23,16 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  REGISTRY: ghcr.io
+  API_IMAGE_NAME: chaharsooq-api
+  WEB_IMAGE_NAME: chaharsooq-web
+  # The web image bakes the internal API address into the Next.js rewrite
+  # at build time. It must stay identical to compose.production.yml; a
+  # mismatch is a wrong rewrite in the released image.
+  API_URL_INTERNAL: http://api:8000
+  TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+
 jobs:
   verify:
     name: Verify the release commit
@@ -34,29 +44,21 @@ jobs:
       # about to be published, not against whatever `main` happens to point at.
       ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
 
-  release:
-    name: Publish the images and the GitHub Release
+  prepare:
+    name: Prepare the release
     needs: [verify]
     runs-on: ubuntu-latest
     permissions:
-      # `contents: write` publishes the release and records its body.
-      # `pull-requests: read` supplies PR titles for the release notes.
-      # `packages: write` is the registry. `id-token: write` and
-      # `attestations: write` back the build provenance attestation.
-      contents: write
-      pull-requests: read
-      packages: write
-      id-token: write
-      attestations: write
-    env:
-      REGISTRY: ghcr.io
-      API_IMAGE_NAME: chaharsooq-api
-      WEB_IMAGE_NAME: chaharsooq-web
-      # The web image bakes the internal API address into the Next.js rewrite
-      # at build time. It must stay identical to compose.production.yml; a
-      # mismatch is a wrong rewrite in the released image.
-      API_URL_INTERNAL: http://api:8000
-      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+      contents: read
+      packages: read
+    outputs:
+      version: ${{ steps.validate.outputs.version }}
+      sha: ${{ steps.meta.outputs.sha }}
+      build_date: ${{ steps.meta.outputs.build_date }}
+      source: ${{ steps.meta.outputs.source }}
+      api_image: ${{ steps.meta.outputs.api_image }}
+      web_image: ${{ steps.meta.outputs.web_image }}
+      draft_id: ${{ steps.release.outputs.draft_id }}
     steps:
       - name: Validate the release tag
         id: validate
@@ -94,7 +96,6 @@ jobs:
           # The tag, not a branch: both the images and the release notes must
           # come from the released commit, never from `main`.
           ref: ${{ env.TAG }}
-          fetch-depth: 0
           persist-credentials: false
 
       - name: Resolve the build metadata
@@ -158,79 +159,120 @@ jobs:
             exit 1
           fi
 
-      - name: Build and push the API image
-        id: build_api
+  build:
+    # The two images are independent, so they build in parallel instead of
+    # stacking one multi-minute build behind the other. Both must finish
+    # before the release can be published.
+    name: Build and push the ${{ matrix.name }} image
+    needs: [prepare]
+    runs-on: ubuntu-latest
+    permissions:
+      # `packages: write` is the registry. `id-token: write` and
+      # `attestations: write` back the build provenance attestation.
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: api
+            dockerfile: infra/docker/api/Dockerfile
+            target: api
+          - name: web
+            dockerfile: infra/docker/web/Dockerfile
+            target: web
+    env:
+      IMAGE: ${{ matrix.name == 'api' && needs.prepare.outputs.api_image || needs.prepare.outputs.web_image }}
+    steps:
+      - name: Check out the release commit
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+
+      - name: Log in to the container registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push the ${{ matrix.name }} image
+        id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: infra/docker/api/Dockerfile
+          file: ${{ matrix.dockerfile }}
+          # The API Dockerfile's last stage is the local reload image; the
+          # production target must be selected explicitly.
+          target: ${{ matrix.target }}
           push: true
           # Version and SHA tags are written once. `latest` is a mutable
           # discovery pointer only: the server resolves it to a digest and
           # verifies the release labels before deploying.
           tags: |
-            ${{ steps.meta.outputs.api_image }}:${{ steps.validate.outputs.version }}
-            ${{ steps.meta.outputs.api_image }}:sha-${{ steps.meta.outputs.sha }}
-            ${{ steps.meta.outputs.api_image }}:latest
+            ${{ env.IMAGE }}:${{ needs.prepare.outputs.version }}
+            ${{ env.IMAGE }}:sha-${{ needs.prepare.outputs.sha }}
+            ${{ env.IMAGE }}:latest
           build-args: |
-            VCS_REF=${{ steps.meta.outputs.sha }}
-            BUILD_DATE=${{ steps.meta.outputs.build_date }}
-            VERSION=${{ steps.validate.outputs.version }}
-            SOURCE=${{ steps.meta.outputs.source }}
+            ${{ matrix.name == 'web' && 'API_URL_INTERNAL=http://api:8000' || '' }}
+            VCS_REF=${{ needs.prepare.outputs.sha }}
+            BUILD_DATE=${{ needs.prepare.outputs.build_date }}
+            VERSION=${{ needs.prepare.outputs.version }}
+            SOURCE=${{ needs.prepare.outputs.source }}
           # Registry-backed cache, unlike the per-ref GHA cache, is readable
           # from every later release tag, so a release starts warm instead of
           # rebuilding unchanged dependency layers from scratch.
-          cache-from: type=registry,ref=${{ steps.meta.outputs.api_image }}:buildcache
-          cache-to: type=registry,ref=${{ steps.meta.outputs.api_image }}:buildcache,mode=max
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
+          cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache,mode=max
           # BuildKit attaches a provenance attestation and an SBOM to the
           # published image.
           provenance: mode=max
           sbom: true
 
-      - name: Build and push the web image
-        id: build_web
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: infra/docker/web/Dockerfile
-          push: true
-          tags: |
-            ${{ steps.meta.outputs.web_image }}:${{ steps.validate.outputs.version }}
-            ${{ steps.meta.outputs.web_image }}:sha-${{ steps.meta.outputs.sha }}
-            ${{ steps.meta.outputs.web_image }}:latest
-          build-args: |
-            API_URL_INTERNAL=${{ env.API_URL_INTERNAL }}
-            VCS_REF=${{ steps.meta.outputs.sha }}
-            BUILD_DATE=${{ steps.meta.outputs.build_date }}
-            VERSION=${{ steps.validate.outputs.version }}
-            SOURCE=${{ steps.meta.outputs.source }}
-          # Same cross-release cache as the API image.
-          cache-from: type=registry,ref=${{ steps.meta.outputs.web_image }}:buildcache
-          cache-to: type=registry,ref=${{ steps.meta.outputs.web_image }}:buildcache,mode=max
-          provenance: mode=max
-          sbom: true
-
-      - name: Attest the API image provenance
+      - name: Attest the ${{ matrix.name }} image provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-name: ${{ steps.meta.outputs.api_image }}
-          subject-digest: ${{ steps.build_api.outputs.digest }}
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
 
-      - name: Attest the web image provenance
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+  publish:
+    name: Publish the GitHub Release
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    permissions:
+      # `contents: write` publishes the release and records its body.
+      # `pull-requests: read` supplies PR titles for the release notes.
+      # `packages: read` reads the published images back for verification.
+      contents: write
+      pull-requests: read
+      packages: read
+    env:
+      API_IMAGE: ${{ needs.prepare.outputs.api_image }}
+      WEB_IMAGE: ${{ needs.prepare.outputs.web_image }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      SHA: ${{ needs.prepare.outputs.sha }}
+    steps:
+      - name: Check out the release commit
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          subject-name: ${{ steps.meta.outputs.web_image }}
-          subject-digest: ${{ steps.build_web.outputs.digest }}
-          push-to-registry: true
+          # Full history for the release notes range and previous-tag lookup.
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Log in to the container registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Verify the published images
         id: verify_images
-        env:
-          API_IMAGE: ${{ steps.meta.outputs.api_image }}
-          WEB_IMAGE: ${{ steps.meta.outputs.web_image }}
-          VERSION: ${{ steps.validate.outputs.version }}
-          SHA: ${{ steps.meta.outputs.sha }}
         run: |
           set -euo pipefail
           for image in "$API_IMAGE" "$WEB_IMAGE"; do
@@ -262,6 +304,13 @@ jobs:
             if [ "$pointer" != "$released" ]; then
               echo "::error::${image}:latest (${pointer}) does not match ${image}:${VERSION} (${released})"
               exit 1
+            fi
+            # The digest is the same one build-push-action reported; reading
+            # it back keeps the release body tied to the published bytes.
+            if [ "$image" = "$API_IMAGE" ]; then
+              echo "API_DIGEST=${released}" >> "$GITHUB_ENV"
+            else
+              echo "WEB_DIGEST=${released}" >> "$GITHUB_ENV"
             fi
           done
 
@@ -354,12 +403,6 @@ jobs:
         id: release_body
         env:
           NOTES_FILE: ${{ steps.notes.outputs.notes_file }}
-          API_IMAGE: ${{ steps.meta.outputs.api_image }}
-          WEB_IMAGE: ${{ steps.meta.outputs.web_image }}
-          API_DIGEST: ${{ steps.build_api.outputs.digest }}
-          WEB_DIGEST: ${{ steps.build_web.outputs.digest }}
-          VERSION: ${{ steps.validate.outputs.version }}
-          SHA: ${{ steps.meta.outputs.sha }}
         run: |
           set -euo pipefail
           body_file="$(mktemp)"
@@ -397,8 +440,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BODY_FILE: ${{ steps.release_body.outputs.body_file }}
-          DRAFT_ID: ${{ steps.release.outputs.draft_id }}
-          SHA: ${{ steps.meta.outputs.sha }}
+          DRAFT_ID: ${{ needs.prepare.outputs.draft_id }}
         run: |
           set -euo pipefail
           # Both images are published and verified; nothing in this body is a
@@ -438,13 +480,6 @@ jobs:
 
       - name: Record the release images
         id: record
-        env:
-          API_IMAGE: ${{ steps.meta.outputs.api_image }}
-          WEB_IMAGE: ${{ steps.meta.outputs.web_image }}
-          API_DIGEST: ${{ steps.build_api.outputs.digest }}
-          WEB_DIGEST: ${{ steps.build_web.outputs.digest }}
-          VERSION: ${{ steps.validate.outputs.version }}
-          SHA: ${{ steps.meta.outputs.sha }}
         run: |
           set -euo pipefail
           jq -n \

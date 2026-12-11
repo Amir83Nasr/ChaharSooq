@@ -61,12 +61,17 @@ def _triggers() -> dict[str, Any]:
     return cast(dict[str, Any], triggers)
 
 
-def _release_job() -> dict[str, Any]:
-    return cast(dict[str, Any], _workflow()["jobs"]["release"])
+def _jobs() -> dict[str, dict[str, Any]]:
+    return cast(dict[str, dict[str, Any]], _workflow()["jobs"])
 
 
 def _steps() -> list[dict[str, Any]]:
-    return cast(list[dict[str, Any]], _release_job()["steps"])
+    """Every step of the workflow, in job and step order."""
+    return [
+        step
+        for job in _jobs().values()
+        for step in cast(list[dict[str, Any]], job.get("steps", []))
+    ]
 
 
 def _step(step_id: str) -> dict[str, Any]:
@@ -259,22 +264,34 @@ def test_a_version_tag_requests_a_release_and_publication_is_last() -> None:
 
 def test_the_release_job_runs_the_repository_checks_first() -> None:
     workflow = _workflow()
+    jobs = _jobs()
 
-    # ci.yml is reusable, and the release job waits for it: no image is
-    # published from a commit that did not pass the checks.
+    # ci.yml is reusable, and the release waits for it: no image is
+    # published from a commit that did not pass the checks. Preparation
+    # resolves the release once; both image builds then run in parallel.
     assert workflow["jobs"]["verify"]["uses"] == "./.github/workflows/ci.yml"
-    assert _release_job()["needs"] == ["verify"]
+    assert jobs["prepare"]["needs"] == ["verify"]
+    assert jobs["build"]["needs"] == ["prepare"]
+    assert jobs["publish"]["needs"] == ["prepare", "build"]
 
 
 def test_permissions_are_the_minimum_the_release_needs() -> None:
-    permissions = _release_job()["permissions"]
+    jobs = _jobs()
 
-    assert permissions == {
-        "contents": "write",  # publish the Release with the final digests
-        "pull-requests": "read",  # PR titles in the release notes
+    # Preparation resolves metadata and checks the registry, but never writes.
+    assert jobs["prepare"]["permissions"] == {"contents": "read", "packages": "read"}
+    # Only the build jobs may write images and attestations.
+    assert jobs["build"]["permissions"] == {
+        "contents": "read",
         "packages": "write",  # push to the container registry
         "id-token": "write",  # OIDC token for the attestation
         "attestations": "write",  # store the build provenance attestation
+    }
+    # Only publication may write the Release.
+    assert jobs["publish"]["permissions"] == {
+        "contents": "write",  # publish the Release with the final digests
+        "pull-requests": "read",  # PR titles in the release notes
+        "packages": "read",  # read the published images back for verification
     }
     # The workflow default stays read-only, so the verify job cannot write.
     assert _workflow()["permissions"] == {"contents": "read"}
@@ -288,15 +305,23 @@ def test_publishing_uses_the_repository_token_and_no_new_secret() -> None:
 
 
 def test_the_release_commit_is_checked_out_by_tag() -> None:
-    checkout = next(
+    checkouts = [
         step for step in _steps() if str(step.get("uses", "")).startswith("actions/checkout")
-    )
+    ]
 
-    assert checkout["with"]["ref"] == "${{ env.TAG }}"
-    # The full history is needed to peel an annotated tag to its commit.
-    assert checkout["with"]["fetch-depth"] == 0
-    # The token is not left in the checkout configuration.
-    assert checkout["with"]["persist-credentials"] is False
+    assert checkouts
+    for checkout in checkouts:
+        assert checkout["with"]["ref"] == "${{ env.TAG }}"
+        # The token is not left in the checkout configuration.
+        assert checkout["with"]["persist-credentials"] is False
+    # Full history is needed to peel an annotated tag and build the notes
+    # range; only publication needs it.
+    publish_checkout = next(
+        step
+        for step in _jobs()["publish"]["steps"]
+        if str(step.get("uses", "")).startswith("actions/checkout")
+    )
+    assert publish_checkout["with"]["fetch-depth"] == 0
 
 
 def test_an_existing_published_release_is_never_overwritten() -> None:
@@ -392,33 +417,38 @@ def test_the_release_tag_is_validated_as_a_whole_string() -> None:
 
 
 def test_both_images_are_built_from_the_same_commit() -> None:
-    api = _step("build_api")
-    web = _step("build_web")
+    build = _step("build")
+    matrix = _jobs()["build"]["strategy"]["matrix"]["include"]
 
-    assert api["with"]["file"] == "infra/docker/api/Dockerfile"
-    assert web["with"]["file"] == "infra/docker/web/Dockerfile"
-    assert api["with"]["context"] == web["with"]["context"] == "."
+    # One matrix step builds both images with the same metadata; the image
+    # and Dockerfile differ only through the matrix entry.
+    assert {entry["name"]: entry["dockerfile"] for entry in matrix} == {
+        "api": "infra/docker/api/Dockerfile",
+        "web": "infra/docker/web/Dockerfile",
+    }
+    assert build["with"]["file"] == "${{ matrix.dockerfile }}"
+    assert build["with"]["target"] == "${{ matrix.target }}"
+    assert build["with"]["context"] == "."
     # The commit is the same value in both builds, and it is the value the
     # checkout was verified against.
-    for step in (api, web):
-        args = str(step["with"]["build-args"])
-        assert "VCS_REF=${{ steps.meta.outputs.sha }}" in args
-        assert "VERSION=${{ steps.validate.outputs.version }}" in args
-        assert "SOURCE=${{ steps.meta.outputs.source }}" in args
-        assert "BUILD_DATE=${{ steps.meta.outputs.build_date }}" in args
+    args = str(build["with"]["build-args"])
+    assert "VCS_REF=${{ needs.prepare.outputs.sha }}" in args
+    assert "VERSION=${{ needs.prepare.outputs.version }}" in args
+    assert "SOURCE=${{ needs.prepare.outputs.source }}" in args
+    assert "BUILD_DATE=${{ needs.prepare.outputs.build_date }}" in args
 
 
 def test_image_tags_carry_the_version_the_commit_and_a_discovery_pointer() -> None:
-    for step_id in ("build_api", "build_web"):
-        tags = [
-            line.strip()
-            for line in str(_step(step_id)["with"]["tags"]).splitlines()
-            if line.strip()
-        ]
-        assert len(tags) == 3
-        assert tags[0].endswith(":${{ steps.validate.outputs.version }}")
-        assert tags[1].endswith(":sha-${{ steps.meta.outputs.sha }}")
-        assert tags[2].endswith(":latest")
+    tags = [
+        line.strip() for line in str(_step("build")["with"]["tags"]).splitlines() if line.strip()
+    ]
+
+    assert len(tags) == 3
+    assert tags[0].endswith(":${{ needs.prepare.outputs.version }}")
+    assert tags[1].endswith(":sha-${{ needs.prepare.outputs.sha }}")
+    assert tags[2].endswith(":latest")
+    # The image name is selected per matrix entry from the prepared metadata.
+    assert all(tag.startswith("${{ env.IMAGE }}:") for tag in tags)
 
     # `latest` is only a name the server resolves to a digest before deploying;
     # the version and SHA tags remain the immutable release identity.
@@ -440,14 +470,14 @@ def test_the_verify_step_checks_the_latest_pointer() -> None:
 
 
 def test_the_image_names_follow_the_repository_layout() -> None:
-    api = _step("build_api")
-    web = _step("build_web")
-    job_env = _release_job()["env"]
+    workflow_env = _workflow()["env"]
+    build_env = _jobs()["build"]["env"]
 
-    assert job_env["API_IMAGE_NAME"] == "chaharsooq-api"
-    assert job_env["WEB_IMAGE_NAME"] == "chaharsooq-web"
-    assert "steps.meta.outputs.api_image" in str(api["with"]["tags"])
-    assert "steps.meta.outputs.web_image" in str(web["with"]["tags"])
+    assert workflow_env["API_IMAGE_NAME"] == "chaharsooq-api"
+    assert workflow_env["WEB_IMAGE_NAME"] == "chaharsooq-web"
+    # Each matrix leg picks its prepared image name.
+    assert "needs.prepare.outputs.api_image" in build_env["IMAGE"]
+    assert "needs.prepare.outputs.web_image" in build_env["IMAGE"]
     script = _script("meta")
     # ghcr.io/<owner>/<image>, with the owner lowercased for the registry.
     assert "${REGISTRY}/${namespace}/${API_IMAGE_NAME}" in script
@@ -489,18 +519,19 @@ def test_the_guard_lets_a_fresh_release_through(tmp_path: Path) -> None:
 
 
 def test_provenance_and_sbom_travel_with_the_published_image() -> None:
-    for step_id in ("build_api", "build_web"):
-        step = _step(step_id)
-        assert step["with"]["provenance"] == "mode=max"
-        assert step["with"]["sbom"] is True
+    build = _step("build")
+    assert build["with"]["provenance"] == "mode=max"
+    assert build["with"]["sbom"] is True
 
+    # One attestation step runs per matrix leg, so both images carry it.
     attestations = [
         step for step in _steps() if "attest-build-provenance" in str(step.get("uses", ""))
     ]
-    assert len(attestations) == 2
-    for step in attestations:
-        assert step["with"]["push-to-registry"] is True
-        assert "subject-digest" in step["with"]
+    assert len(attestations) == 1
+    attestation = attestations[0]
+    assert attestation["with"]["subject-name"] == "${{ env.IMAGE }}"
+    assert attestation["with"]["push-to-registry"] is True
+    assert "subject-digest" in attestation["with"]
 
 
 def test_the_published_image_is_read_back_from_the_registry() -> None:
@@ -537,11 +568,12 @@ def test_the_web_build_argument_matches_the_production_compose_file() -> None:
     # service must reach the API as `api`, exactly as the release builds it.
     compose_value = compose["services"]["web"]["build"]["args"]["API_URL_INTERNAL"]
 
-    api_url_internal = cast(str, _release_job()["env"]["API_URL_INTERNAL"])
-    assert api_url_internal == compose_value
-    assert "API_URL_INTERNAL=${{ env.API_URL_INTERNAL }}" in str(
-        _step("build_web")["with"]["build-args"]
-    )
+    workflow_value = cast(str, _workflow()["env"]["API_URL_INTERNAL"])
+    assert workflow_value == compose_value
+    build_args = str(_step("build")["with"]["build-args"])
+    # Only the web matrix leg passes the argument; the API leg passes nothing.
+    assert f"API_URL_INTERNAL={workflow_value}" in build_args
+    assert "matrix.name == 'web'" in build_args
 
 
 def test_both_dockerfiles_carry_the_oci_release_labels() -> None:
@@ -627,7 +659,7 @@ def test_the_release_workflow_publishes_images_and_the_release_but_never_deploys
 
     workflow = _workflow()
 
-    assert set(workflow["jobs"]) == {"verify", "release"}
+    assert set(workflow["jobs"]) == {"verify", "prepare", "build", "publish"}
     assert "deploy" not in workflow["jobs"]
     assert "pull_request" not in _triggers()
     assert "deploy" not in _triggers()["workflow_dispatch"]["inputs"]

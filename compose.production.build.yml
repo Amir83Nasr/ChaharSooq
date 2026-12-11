@@ -23,12 +23,16 @@ services:
     build:
       context: .
       dockerfile: infra/docker/api/Dockerfile
+      # The API Dockerfile's last stage is the local reload image; production
+      # must build the `api` stage explicitly.
+      target: api
       args: *build-args
 
   web:
     build:
       context: .
       dockerfile: infra/docker/web/Dockerfile
+      target: web
       args:
         <<: *build-args
         API_URL_INTERNAL: http://api:8000

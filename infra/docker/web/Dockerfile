@@ -33,7 +33,11 @@ CMD ["pnpm", "--filter", "web", "dev"]
 FROM deps AS web-build
 ARG API_URL_INTERNAL=http://localhost:8000
 ENV API_URL_INTERNAL=${API_URL_INTERNAL} NEXT_OUTPUT_STANDALONE=1
-COPY . .
+# Only the inputs the Next build reads. Copying the whole repo made a backend-only
+# change invalidate this layer and rebuild the web image for nothing.
+COPY apps/web ./apps/web
+COPY packages/ui ./packages/ui
+COPY packages/typescript-config ./packages/typescript-config
 RUN --mount=type=cache,target=/app/apps/web/.next/cache \
   pnpm --filter web build
 
@@ -45,10 +49,16 @@ WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 \
   HOSTNAME=0.0.0.0 PORT=3000
 
+COPY --from=web-build --chown=node:node /app/apps/web/.next/standalone ./
+COPY --from=web-build --chown=node:node /app/apps/web/.next/static ./apps/web/.next/static
+COPY --from=web-build --chown=node:node /app/apps/web/public ./apps/web/public
+
 # OCI image metadata. The release workflow passes the real values as build
 # arguments; the defaults mark an image that was built outside the release
 # pipeline. `revision` is the link from a published image back to a commit,
 # so it must never be left at its default in a released image.
+# These arguments change on every release, so they must sit after every heavy
+# layer: metadata must not invalidate the cached build output.
 ARG VCS_REF=unknown
 ARG BUILD_DATE=unknown
 ARG VERSION=unknown
@@ -62,9 +72,6 @@ LABEL org.opencontainers.image.title="chaharsooq-web" \
   org.opencontainers.image.created="${BUILD_DATE}" \
   org.opencontainers.image.source="${SOURCE}"
 
-COPY --from=web-build --chown=node:node /app/apps/web/.next/standalone ./
-COPY --from=web-build --chown=node:node /app/apps/web/.next/static ./apps/web/.next/static
-COPY --from=web-build --chown=node:node /app/apps/web/public ./apps/web/public
 # Run as non-root (the base image ships a `node` user, UID/GID 1000).
 USER node
 EXPOSE 3000

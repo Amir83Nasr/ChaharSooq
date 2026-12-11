@@ -401,6 +401,40 @@ def _iter_offers(value: object) -> Iterator[dict[str, object]]:
             yield {**value, "price": value["lowPrice"]}
 
 
+def _decimal_or_none(value: object) -> Decimal | None:
+    if value is None:
+        return None
+    try:
+        amount = Decimal(str(value).replace(",", "").strip())
+    except (InvalidOperation, ValueError):
+        return None
+    if not amount.is_finite() or amount <= 0:
+        return None
+    return amount
+
+
+# Schema.org / store-specific keys that carry the pre-discount (original)
+# price. JSON-LD ``price`` is the discounted selling price on the stores that
+# publish both, so an original-price key next to it wins when present.
+_ORIGINAL_PRICE_KEYS = (
+    "rrp_price",
+    "original_price",
+    "originalPrice",
+    "regular_price",
+    "regularPrice",
+    "compare_at_price",
+    "compareAtPrice",
+)
+
+
+def _offer_original_price(offer: dict[str, object]) -> Decimal | None:
+    for key in _ORIGINAL_PRICE_KEYS:
+        amount = _decimal_or_none(offer.get(key))
+        if amount is not None:
+            return amount
+    return None
+
+
 def _price_from_json_ld(html: str) -> FetchedPrice | None:
     parser = JsonLdParser()
     parser.feed(html)
@@ -416,13 +450,14 @@ def _price_from_json_ld(html: str) -> FetchedPrice | None:
                 continue
             offers = item.get("offers")
             for offer in _iter_offers(offers):
-                raw_price = offer.get("price")
                 currency = str(offer.get("priceCurrency", "")).upper()
-                try:
-                    amount = Decimal(str(raw_price).replace(",", "").strip())
-                except (InvalidOperation, ValueError):
+                if currency not in {"IRR", "IRT"}:
                     continue
-                if not amount.is_finite() or amount <= 0 or currency not in {"IRR", "IRT"}:
+                # Original (pre-discount) price when the offer carries one;
+                # otherwise the selling price (no discount, or no separate
+                # original field published).
+                amount = _offer_original_price(offer) or _decimal_or_none(offer.get("price"))
+                if amount is None:
                     continue
                 availability = str(offer.get("availability", "")).lower()
                 in_stock = (
@@ -441,6 +476,95 @@ def _price_from_json_ld(html: str) -> FetchedPrice | None:
 def _parse_digikala(html: str) -> FetchedPrice | None:
     """Digikala adapter; only public structured product data is inspected."""
     return _price_from_json_ld(html)
+
+
+def _next_data_payloads(html: str) -> list[dict[str, Any]]:
+    """Return the product payloads embedded in Technolife's ``__NEXT_DATA__``."""
+    match = re.search(
+        r'<script[^>]+id=["\']__NEXT_DATA__["\'][^>]*>(.*?)</script>',
+        html,
+        re.DOTALL | re.IGNORECASE,
+    )
+    if match is None:
+        return []
+    try:
+        data = json.loads(match.group(1))
+    except (ValueError, TypeError):
+        return []
+    if not isinstance(data, dict):
+        return []
+    root = cast(dict[str, Any], data)
+    props = root.get("props")
+    page_props = props.get("pageProps") if isinstance(props, dict) else None
+    state = page_props.get("dehydratedState") if isinstance(page_props, dict) else None
+    queries = state.get("queries") if isinstance(state, dict) else None
+    if not isinstance(queries, list):
+        return []
+    payloads: list[dict[str, Any]] = []
+    for query in queries:
+        query_state = query.get("state") if isinstance(query, dict) else None
+        payload = query_state.get("data") if isinstance(query_state, dict) else None
+        if isinstance(payload, dict):
+            payloads.append(cast(dict[str, Any], payload))
+    return payloads
+
+
+def _technolife_original_price(html: str) -> FetchedPrice | None:
+    """Technolife's pre-discount price from ``__NEXT_DATA__`` (Toman values).
+
+    The JSON-LD offer carries only the discounted price (e.g. 51,500,000 for
+    the Eastcool TM-SB-445). The page's React-Query payload holds, per colour,
+    ``price`` (original) next to ``discounted_price`` — in
+    ``product_info.color_items`` and ``seller_items_component``. Take the
+    first colour's original price, preferring an available seller item.
+    Values are Toman mislabelled as IRR in JSON-LD, so normalise to IRT like
+    ``_parse_toman_labelled_irr``.
+    """
+    for payload in _next_data_payloads(html):
+        info = payload.get("product_info")
+        if not isinstance(info, dict):
+            continue
+        info = cast(dict[str, Any], info)
+        in_stock: bool | None = None
+        if "is_available" in info:
+            in_stock = info["is_available"] is True
+        color_items = info.get("color_items")
+        if isinstance(color_items, list):
+            for item in color_items:
+                if not isinstance(item, dict):
+                    continue
+                entry = cast(dict[str, Any], item)
+                amount = _decimal_or_none(entry.get("price"))
+                if amount is None:
+                    continue
+                if entry.get("available") in (0, False):
+                    item_in_stock: bool | None = False
+                elif entry.get("available") in (1, True):
+                    item_in_stock = True
+                else:
+                    item_in_stock = in_stock
+                return FetchedPrice(amount, "IRT", item_in_stock)
+        component = payload.get("seller_items_component")
+        if isinstance(component, list):
+            for entry in component:
+                if not isinstance(entry, dict):
+                    continue
+                seller_items = cast(dict[str, Any], entry).get("seller_items")
+                if not isinstance(seller_items, list):
+                    continue
+                for seller_item in seller_items:
+                    if not isinstance(seller_item, dict):
+                        continue
+                    candidate = cast(dict[str, Any], seller_item)
+                    amount = _decimal_or_none(candidate.get("price"))
+                    if amount is not None:
+                        available_stock: bool | None = (
+                            True
+                            if candidate.get("available") in (1, True)
+                            else (False if candidate.get("available") in (0, False) else in_stock)
+                        )
+                        return FetchedPrice(amount, "IRT", available_stock)
+    return None
 
 
 def _technolife_out_of_stock(html: str) -> bool:
@@ -491,6 +615,11 @@ def _parse_technolife(html: str) -> FetchedPrice | None:
     for «۱۱۲٬۹۰۰٬۰۰۰ تومان»). Dividing such values by 10 (IRR→toman) drops
     one zero, so normalise them to IRT at the source.
     """
+    # The JSON-LD offer is the discounted price; the __NEXT_DATA__ payload
+    # carries the original ``price`` next to ``discounted_price``. Prefer it.
+    original = _technolife_original_price(html)
+    if original is not None:
+        return original
     result = _parse_toman_labelled_irr(html)
     if result is None and _technolife_out_of_stock(html):
         # Same shape as Digikala's out-of-stock response: a successful check
@@ -507,8 +636,62 @@ def _parse_toman_labelled_irr(html: str) -> FetchedPrice | None:
     return result
 
 
+class SofaRegularPriceParser(HTMLParser):
+    """Read Sofa Mobl's struck-through regular price (Toman).
+
+    Discounted pages show ``<span data-sofacat-regular-price>95,000,000</span>``
+    next to the selling price in ``data-sofacat-price``; the JSON-LD offer
+    carries only the discounted value. The first non-empty element with that
+    attribute is the pre-discount price (a later hidden copy mirrors it).
+    """
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self._capture = False
+        self._parts: list[str] = []
+        self.amount: Decimal | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if self.amount is not None or self._capture:
+            return
+        attributes = dict(attrs)
+        if "data-sofacat-regular-price" in attributes:
+            self._capture = True
+            self._parts = []
+
+    def handle_data(self, data: str) -> None:
+        if self._capture:
+            self._parts.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if not self._capture:
+            return
+        # Price text may contain nested markup; only the closing span ends it.
+        if tag == "span":
+            text = "".join(self._parts).strip()
+            self._capture = False
+            if text:
+                self.amount = _parse_display_amount(text)
+
+
+def _parse_display_amount(text: str) -> Decimal | None:
+    """Parse a displayed Toman amount («۹۵٬۰۰۰٬۰۰۰» / «95,000,000») to Decimal."""
+    normalised = text.translate(_PERSIAN_DIGITS).replace("٬", "").replace(",", "")
+    normalised = normalised.strip()
+    return _decimal_or_none(normalised) if normalised else None
+
+
 def _parse_sofa(html: str) -> FetchedPrice | None:
-    """Sofa Mobl publishes Toman values under an ``IRR`` label."""
+    """Sofa Mobl publishes Toman values under an ``IRR`` label.
+
+    The JSON-LD offer is the discounted price; the page's
+    ``data-sofacat-regular-price`` element carries the pre-discount price.
+    """
+    parser = SofaRegularPriceParser()
+    parser.feed(html)
+    if parser.amount is not None:
+        in_stock = _price_from_json_ld(html)
+        return FetchedPrice(parser.amount, "IRT", in_stock.in_stock if in_stock else None)
     return _parse_toman_labelled_irr(html)
 
 
@@ -563,10 +746,12 @@ class DigifreshSizeParser(HTMLParser):
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attributes = dict(attrs)
         if tag == "label" and attributes.get("data-club-point"):
-            try:
-                self._amount = Decimal(str(attributes["data-club-point"]))
-            except (InvalidOperation, ValueError):
-                self._amount = None
+            # ``data-club-point`` is the discounted price WooCommerce shows;
+            # ``data-regular-price`` (when the label carries it) is the
+            # pre-discount price. Prefer the regular price.
+            self._amount = _decimal_or_none(attributes.get("data-regular-price")) or (
+                _decimal_or_none(attributes.get("data-club-point"))
+            )
             self._in_label = True
             self._selected = "active" in (attributes.get("class") or "").split()
             self._label = ""
@@ -605,12 +790,14 @@ def _digifresh_size_options(html: str) -> list[DigifreshSize]:
 
 
 def _parse_digifresh(html: str, size_hint: str | None = None) -> FetchedPrice | None:
-    """Pick the price of the size this link tracks.
+    """Pick the pre-discount price of the size this link tracks.
 
     The size chosen in the panel (or, when nothing is stored, the catalog
     product name) selects the matching option; otherwise the page's default
     size is used. Every option is returned in ``sizes`` so the panel can offer
-    a selector and the user can correct a mismatch.
+    a selector and the user can correct a mismatch. Each option's amount is
+    its ``data-regular-price`` when present, else ``data-club-point`` (the
+    selling price WooCommerce publishes; equal when there is no discount).
     """
     options = _digifresh_size_options(html)
     if options:
@@ -649,22 +836,21 @@ def _digikala_product_id(url: str) -> str | None:
 
 
 def _digikala_variant_price(variant: object) -> Decimal | None:
-    """Read a variant's positive ``price.selling_price`` (returned in Rial)."""
+    """Read a variant's original price (Rial): ``rrp_price`` before discount.
+
+    ``selling_price`` is the discounted price; ``rrp_price`` is the
+    pre-discount price and equals it when there is no discount. Fall back to
+    ``selling_price`` so a variant without ``rrp_price`` still prices.
+    """
     if not isinstance(variant, dict):
         return None
     price_map = cast(dict[str, Any], variant).get("price")
     if not isinstance(price_map, dict):
         return None
-    selling = cast(dict[str, Any], price_map).get("selling_price")
-    if selling is None:
-        return None
-    try:
-        amount = Decimal(str(selling))
-    except (InvalidOperation, ValueError):
-        return None
-    if not amount.is_finite() or amount <= 0:
-        return None
-    return amount
+    price_map = cast(dict[str, Any], price_map)
+    return _decimal_or_none(price_map.get("rrp_price")) or _decimal_or_none(
+        price_map.get("selling_price")
+    )
 
 
 def _fetch_digikala_api(product_id: str, client: httpx.Client | None = None) -> FetchedPrice:

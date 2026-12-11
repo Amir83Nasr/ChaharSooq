@@ -229,6 +229,30 @@ def test_digifresh_price_follows_product_size(hint: str | None, expected: Decima
     ]
 
 
+def test_digifresh_discounted_label_returns_regular_price() -> None:
+    # data-regular-price is the pre-discount price; data-club-point is the
+    # discounted selling price WooCommerce publishes for the size.
+    html = (
+        '<label class="color active" data-club-point="25040000" '
+        'data-regular-price="27000000">'
+        '<input type="radio" checked><span class="color_name">فرش 6 متری</span></label>'
+    )
+    result = prices._parse_digifresh(html, "۶متری")
+    assert result is not None
+    assert result.amount == Decimal("27000000")
+    assert result.sizes[0].amount == Decimal("27000000")
+
+
+def test_digifresh_non_discounted_label_keeps_club_point() -> None:
+    html = (
+        '<label class="color active" data-club-point="25040000">'
+        '<input type="radio" checked><span class="color_name">فرش 6 متری</span></label>'
+    )
+    result = prices._parse_digifresh(html, "۶متری")
+    assert result is not None
+    assert result.amount == Decimal("25040000")
+
+
 def test_digifresh_unknown_size_falls_back_to_the_page_default() -> None:
     # A name with a size this page does not offer still exposes every option,
     # so the panel's selector can correct it instead of blocking the link.

@@ -416,6 +416,71 @@ def test_technolife_available_page_keeps_parsed_offer() -> None:
     assert prices._parse_technolife(page) == FetchedPrice(Decimal("112900000"), "IRT", True)
 
 
+def test_technolife_discounted_page_returns_original_price() -> None:
+    """Reported case: JSON-LD 51,500,000 (discounted) vs __NEXT_DATA__ 55,900,000."""
+    page = (
+        '<html><script type="application/ld+json">'
+        '{"@type":"Product","offers":{"@type":"AggregateOffer","priceCurrency":"IRR",'
+        '"lowPrice":51500000,"offers":[{"price":51500000,"priceCurrency":"IRR",'
+        '"availability":"https://schema.org/InStock"}]}}'
+        "</script>"
+        '<script id="__NEXT_DATA__" type="application/json">'
+        '{"props":{"pageProps":{"dehydratedState":{"queries":['
+        '{"state":{"data":{"product_info":{"is_available":true,'
+        '"color_items":[{"price":55900000,"discounted_price":51500000,'
+        '"discount":"8%","available":1}]},'
+        '"seller_items_component":[{"seller_items":['
+        '{"price":55900000,"discounted_price":51500000,"available":1}]}]'
+        "}}}]}}}}"
+        "</script></html>"
+    )
+    assert prices._parse_technolife(page) == FetchedPrice(Decimal("55900000"), "IRT", True)
+
+
+def test_technolife_non_discounted_page_returns_single_price() -> None:
+    page = (
+        '<html><script type="application/ld+json">'
+        '{"@type":"Product","offers":{"price":51500000,"priceCurrency":"IRR",'
+        '"availability":"https://schema.org/InStock"}}'
+        "</script>"
+        '<script id="__NEXT_DATA__" type="application/json">'
+        '{"props":{"pageProps":{"dehydratedState":{"queries":['
+        '{"state":{"data":{"product_info":{"is_available":true,'
+        '"color_items":[{"price":51500000,"discounted_price":null,'
+        '"discount":null,"available":1}]}}}}]}}}}'
+        "</script></html>"
+    )
+    assert prices._parse_technolife(page) == FetchedPrice(Decimal("51500000"), "IRT", True)
+
+
+def test_json_ld_offer_prefers_original_price_over_discounted() -> None:
+    page = (
+        '<html><script type="application/ld+json">'
+        '{"@type":"Product","offers":{"price":"27000000","rrp_price":"30000000",'
+        '"priceCurrency":"IRR","availability":"https://schema.org/InStock"}}'
+        "</script></html>"
+    )
+    assert _price_from_html(page) == FetchedPrice(Decimal("30000000"), "IRR", True)
+    # No discount: rrp absent, the single selling price is used as-is.
+    assert _price_from_html(_page("42500000", "IRT", "InStock")) == FetchedPrice(
+        Decimal("42500000"), "IRT", True
+    )
+
+
+def test_sofa_discounted_page_returns_regular_price() -> None:
+    page = _page("64000000", "IRR", "InStock")[: -len("</html>")]
+    page += (
+        "<span data-sofacat-regular-price>95,000,000</span>"
+        "<h5 data-sofacat-price>64,000,000</h5></html>"
+    )
+    assert prices._parse_sofa(page) == FetchedPrice(Decimal("95000000"), "IRT", True)
+
+
+def test_sofa_non_discounted_page_keeps_offer_price() -> None:
+    page = _page("64000000", "IRR", "InStock")
+    assert prices._parse_sofa(page) == FetchedPrice(Decimal("64000000"), "IRT", True)
+
+
 def _stub_settings(monkeypatch: MonkeyPatch, interval: float = 0.0) -> None:
     monkeypatch.setattr(
         prices,
@@ -493,7 +558,9 @@ def test_digikala_product_id_is_extracted_from_url() -> None:
 def test_digikala_api_marketable_and_out_of_stock(monkeypatch: MonkeyPatch) -> None:
     _stub_settings(monkeypatch)
     _stub_digikala_api(monkeypatch, _FakeApiResponse(200, _marketable_payload()))
-    assert prices._fetch_digikala_api("16621422") == FetchedPrice(Decimal("27000000"), "IRR", True)
+    # rrp_price (30,000,000) is the pre-discount price; selling_price (27,000,000)
+    # is the discounted price and must not be stored.
+    assert prices._fetch_digikala_api("16621422") == FetchedPrice(Decimal("30000000"), "IRR", True)
     out_of_stock = {
         "status": 200,
         "data": {"product": {"id": 111111, "status": "out_of_stock", "default_variant": []}},

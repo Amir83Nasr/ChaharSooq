@@ -3,7 +3,9 @@
 FROM python:3.12.16-slim-bookworm AS builder
 WORKDIR /srv/api
 ENV UV_SYSTEM_PYTHON=1 PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
-COPY --from=ghcr.io/astral-sh/uv:0.12.0 /uv /uvx /bin/
+# Pin the build tool by digest as well as version: a republished tag must not
+# change the uv binary or invalidate the dependency layer between releases.
+COPY --from=ghcr.io/astral-sh/uv:0.12.0@sha256:606e70c71c852d03f611b1e56a195d08648507018a7057fab82c4974c4eae105 /uv /uvx /bin/
 # Deps first so code edits don't bust the dependency layer. The lockfile is
 # authoritative; --frozen fails instead of silently resolving new versions.
 COPY pyproject.toml uv.lock ./

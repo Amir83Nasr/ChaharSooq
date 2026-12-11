@@ -266,12 +266,12 @@ def test_the_release_job_runs_the_repository_checks_first() -> None:
     workflow = _workflow()
     jobs = _jobs()
 
-    # ci.yml is reusable, and the release waits for it: no image is
-    # published from a commit that did not pass the checks. Preparation
-    # resolves the release once; both image builds then run in parallel.
+    # ci.yml is reusable, and image publication waits for it: no image is
+    # published from a commit that did not pass the checks. Preparation reads
+    # registry state only, so it runs alongside verification.
     assert workflow["jobs"]["verify"]["uses"] == "./.github/workflows/ci.yml"
-    assert jobs["prepare"]["needs"] == ["verify"]
-    assert jobs["build"]["needs"] == ["prepare"]
+    assert "needs" not in jobs["prepare"]
+    assert jobs["build"]["needs"] == ["verify", "prepare"]
     assert jobs["publish"]["needs"] == ["prepare", "build"]
 
 
@@ -426,6 +426,9 @@ def test_both_images_are_built_from_the_same_commit() -> None:
         "api": "infra/docker/api/Dockerfile",
         "web": "infra/docker/web/Dockerfile",
     }
+    # The API Dockerfile's last stage is the local reload image, so the
+    # production stage must be selected explicitly.
+    assert {entry["name"]: entry["target"] for entry in matrix} == {"api": "api", "web": "web"}
     assert build["with"]["file"] == "${{ matrix.dockerfile }}"
     assert build["with"]["target"] == "${{ matrix.target }}"
     assert build["with"]["context"] == "."
@@ -576,6 +579,15 @@ def test_the_web_build_argument_matches_the_production_compose_file() -> None:
     assert "matrix.name == 'web'" in build_args
 
 
+def test_the_host_build_fallback_targets_the_production_stages() -> None:
+    """`make prod-build` must not build the API Dockerfile's last (dev) stage."""
+
+    compose = _build_compose()
+
+    assert compose["services"]["api"]["build"]["target"] == "api"
+    assert compose["services"]["web"]["build"]["target"] == "web"
+
+
 def test_both_dockerfiles_carry_the_oci_release_labels() -> None:
     for name, path in DOCKERFILES.items():
         content = path.read_text(encoding="utf-8")
@@ -586,6 +598,14 @@ def test_both_dockerfiles_carry_the_oci_release_labels() -> None:
         # passes, so an image cannot claim a commit it was not built from.
         for arg in ("VCS_REF", "BUILD_DATE", "VERSION", "SOURCE"):
             assert f"ARG {arg}=" in content
+
+
+def test_the_docker_build_tool_is_pinned_by_digest() -> None:
+    """A republished uv tag must not change the build tool or the cache key."""
+
+    content = DOCKERFILES["api"].read_text(encoding="utf-8")
+
+    assert re.search(r"ghcr\.io/astral-sh/uv:[\w.-]+@sha256:[0-9a-f]{64}", content)
 
 
 def test_the_normal_ci_triggers_are_preserved() -> None:

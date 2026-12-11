@@ -644,7 +644,8 @@ typecheck: ## Run frontend typecheck and backend pyright
 test: ## @user Run frontend and backend tests
 	pnpm test
 	# Run from apps/api so pytest reads its pyproject (testpaths, coverage gate).
-	cd apps/api && uv run --no-sync pytest -q
+	# xdist uses the machine's cores; pytest-cov combines their coverage.
+	cd apps/api && uv run --no-sync pytest -q -n auto
 
 test-e2e: build ## Run Playwright e2e against the production build
 	pnpm --filter web test:e2e

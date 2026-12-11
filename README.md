@@ -84,7 +84,7 @@ pnpm --filter web build            # production build
 RUFF_CACHE_DIR=apps/api/.ruff_cache uv run --project apps/api ruff check .          # backend lint
 RUFF_CACHE_DIR=apps/api/.ruff_cache uv run --project apps/api ruff format --check . # backend format check
 uv run --project apps/api pyright                                                     # backend typecheck
-cd apps/api && uv run --no-sync pytest -q -n auto                                   # backend tests (reads pyproject, parallel)
+cd apps/api && uv run --no-sync pytest -q                                            # backend tests (reads pyproject)
 ```
 
 Caches are regenerable and gitignored. `make lint` and the git hooks set

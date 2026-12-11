@@ -308,8 +308,7 @@ before touching header blur, grid placement, sidebar duration, or global transit
   `make build` is the production web build. CI runs the same gates plus Playwright e2e.
 - Frontend: `pnpm --filter @workspace/ui test` (Persian digits, `٬` grouping, `٫` Jalali dates,
   `<Price />`); `pnpm --filter web test:e2e` runs against the production build without a backend.
-- Backend: `cd apps/api && uv run --no-sync pytest -q -n auto` (in-memory SQLite, parallel
-  workers; CI adds PostgreSQL 19).
+- Backend: `cd apps/api && uv run --no-sync pytest -q` (in-memory SQLite; CI adds PostgreSQL 19).
 - Lefthook runs fast checks on commit and broader checks on push. Do not bypass with `--no-verify`
   unless a maintainer asks.
 

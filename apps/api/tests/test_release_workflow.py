@@ -267,17 +267,25 @@ def test_the_release_job_runs_the_repository_checks_first() -> None:
     jobs = _jobs()
 
     # ci.yml is reusable, and image publication waits for it: no image is
-    # published from a commit that did not pass the checks. Preparation reads
-    # registry state only, so it runs alongside verification.
+    # published from a commit that did not pass the checks. The gate skips
+    # the duplicate run only when this exact commit already passed CI on main.
+    assert jobs["gate"]["outputs"]["verified"] == "${{ steps.check.outputs.verified }}"
     assert workflow["jobs"]["verify"]["uses"] == "./.github/workflows/ci.yml"
+    assert jobs["verify"]["needs"] == ["gate"]
+    assert jobs["verify"]["if"] == "needs.gate.outputs.verified != 'true'"
+    # Preparation reads registry state only, so it runs alongside verification.
     assert "needs" not in jobs["prepare"]
-    assert jobs["build"]["needs"] == ["verify", "prepare"]
+    assert jobs["build"]["needs"] == ["gate", "verify", "prepare"]
+    assert "needs.gate.result == 'success'" in jobs["build"]["if"]
+    assert "needs.verify.result == 'success'" in jobs["build"]["if"]
     assert jobs["publish"]["needs"] == ["prepare", "build"]
 
 
 def test_permissions_are_the_minimum_the_release_needs() -> None:
     jobs = _jobs()
 
+    # The gate only reads CI history and the release commit.
+    assert jobs["gate"]["permissions"] == {"contents": "read", "actions": "read"}
     # Preparation resolves metadata and checks the registry, but never writes.
     assert jobs["prepare"]["permissions"] == {"contents": "read", "packages": "read"}
     # Only the build jobs may write images and attestations.
@@ -521,6 +529,69 @@ def test_the_guard_lets_a_fresh_release_through(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+def _run_gate(
+    tmp_path: Path, body: str, status: int = 0
+) -> tuple[subprocess.CompletedProcess[str], str]:
+    """Run the gate step with a stubbed `gh` and inspect its GITHUB_OUTPUT."""
+
+    stub_dir = tmp_path / "bin"
+    stub_dir.mkdir(parents=True, exist_ok=True)
+    stub = stub_dir / "gh"
+    stub.write_text(
+        '#!/usr/bin/env bash\nprintf "%s" "$STUB_BODY"\nexit "$STUB_STATUS"\n',
+        encoding="utf-8",
+    )
+    stub.chmod(0o755)
+    output = tmp_path / "output"
+    output.write_text("", encoding="utf-8")
+    env = {
+        "PATH": f"{stub_dir}{os.pathsep}{os.environ['PATH']}",
+        "GH_TOKEN": "stub",
+        "GITHUB_REPOSITORY": "ns/charsooq",
+        "GITHUB_OUTPUT": str(output),
+        "STUB_BODY": body,
+        "STUB_STATUS": str(status),
+    }
+    result = subprocess.run(  # noqa: S603 - fixed interpreter, no shell
+        [BASH, "-c", _script("check")],
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+    )
+    return result, output.read_text(encoding="utf-8")
+
+
+def test_the_gate_reuses_a_successful_ci_run_on_main(tmp_path: Path) -> None:
+    result, output = _run_gate(
+        tmp_path,
+        '{"workflow_runs":[{"status":"completed","conclusion":"success"}]}',
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "verified=true" in output
+
+
+def test_the_gate_runs_verification_when_ci_did_not_succeed(tmp_path: Path) -> None:
+    result, output = _run_gate(
+        tmp_path,
+        '{"workflow_runs":[{"status":"completed","conclusion":"failure"}]}',
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "verified=false" in output
+
+
+@pytest.mark.parametrize(("body", "status"), [("", 1), ("not json", 0)])
+def test_the_gate_falls_back_when_the_ci_history_is_unreadable(
+    tmp_path: Path, body: str, status: int
+) -> None:
+    result, output = _run_gate(tmp_path, body, status=status)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "verified=false" in output
+
+
 def test_provenance_and_sbom_travel_with_the_published_image() -> None:
     build = _step("build")
     assert build["with"]["provenance"] == "mode=max"
@@ -679,7 +750,7 @@ def test_the_release_workflow_publishes_images_and_the_release_but_never_deploys
 
     workflow = _workflow()
 
-    assert set(workflow["jobs"]) == {"verify", "prepare", "build", "publish"}
+    assert set(workflow["jobs"]) == {"gate", "verify", "prepare", "build", "publish"}
     assert "deploy" not in workflow["jobs"]
     assert "pull_request" not in _triggers()
     assert "deploy" not in _triggers()["workflow_dispatch"]["inputs"]

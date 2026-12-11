@@ -34,10 +34,56 @@ env:
   TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
 
 jobs:
+  gate:
+    name: Check for an existing verified CI run
+    # A tag must never publish unverified code, but the full suite does not
+    # need to run twice when this exact commit already passed CI on `main`.
+    # No run, a failed run, or an unreadable history falls back to `verify`.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      verified: ${{ steps.check.outputs.verified }}
+    steps:
+      - name: Check out the release commit
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+
+      - name: Look for an existing successful CI run
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse HEAD^{commit})"
+          url="repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${sha}&event=push&branch=main&per_page=10"
+          if ! runs_json="$(gh api "$url" 2>/dev/null)"; then
+            echo "verified=false" >> "$GITHUB_OUTPUT"
+            echo "Could not query the CI history; running the verification suite."
+            exit 0
+          fi
+          if ! runs="$(jq '[.workflow_runs[] | select(.status == "completed" and .conclusion == "success")] | length' <<<"$runs_json" 2>/dev/null)"; then
+            echo "verified=false" >> "$GITHUB_OUTPUT"
+            echo "Could not read the CI history; running the verification suite."
+            exit 0
+          fi
+          if [ "$runs" -ge 1 ]; then
+            echo "verified=true" >> "$GITHUB_OUTPUT"
+            echo "CI already passed for ${sha} on main; skipping the duplicate verification run."
+          else
+            echo "verified=false" >> "$GITHUB_OUTPUT"
+          fi
+
   verify:
     name: Verify the release commit
     # The whole check suite runs against the exact release commit before any
-    # image is published. ci.yml is reusable for that purpose.
+    # image is published. ci.yml is reusable for that purpose. The gate skips
+    # this only when the same commit already passed CI on `main`.
+    needs: [gate]
+    if: needs.gate.outputs.verified != 'true'
     uses: ./.github/workflows/ci.yml
     with:
       # The tag, not a branch: the checks must run against the commit that is
@@ -165,7 +211,14 @@ jobs:
     # stacking one multi-minute build behind the other. Both must finish
     # before the release can be published.
     name: Build and push the ${{ matrix.name }} image
-    needs: [verify, prepare]
+    needs: [gate, verify, prepare]
+    # `always()` keeps this job eligible when the gate skipped `verify`; the
+    # condition still requires a successful gate and preparation, plus either
+    # a successful verification run or the gate's existing CI run.
+    if: >-
+      always() && needs.gate.result == 'success'
+      && needs.prepare.result == 'success'
+      && (needs.verify.result == 'success' || needs.gate.outputs.verified == 'true')
     runs-on: ubuntu-latest
     permissions:
       # `packages: write` is the registry. `id-token: write` and

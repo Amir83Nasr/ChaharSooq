@@ -481,6 +481,21 @@ def test_sofa_non_discounted_page_keeps_offer_price() -> None:
     assert prices._parse_sofa(page) == FetchedPrice(Decimal("64000000"), "IRT", True)
 
 
+def test_sofa_variable_product_uses_default_variation_regular_price() -> None:
+    """Variable products leave the regular-price span empty; their payload wins."""
+    page = _page("402400000", "IRR", "InStock")[: -len("</html>")]
+    page += (
+        "<script>window.sofacatProductData = "
+        '{"variations":['
+        '{"id":"v1","price":"576,100,000","sale_price":"402,400,000",'
+        '"is_on_sale":true,"stock":"in_stock","is_default":true},'
+        '{"id":"v2","price":"771,600,000","sale_price":"538,200,000",'
+        '"is_on_sale":true,"stock":"in_stock","is_default":false}'
+        "]};</script></html>"
+    )
+    assert prices._parse_sofa(page) == FetchedPrice(Decimal("576100000"), "IRT", True)
+
+
 def _stub_settings(monkeypatch: MonkeyPatch, interval: float = 0.0) -> None:
     monkeypatch.setattr(
         prices,

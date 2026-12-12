@@ -681,17 +681,56 @@ def _parse_display_amount(text: str) -> Decimal | None:
     return _decimal_or_none(normalised) if normalised else None
 
 
+_SOFACAT_PRODUCT_DATA_RE = re.compile(
+    r"window\.sofacatProductData\s*=\s*(\{.*?\});\s*</script>", re.DOTALL
+)
+
+
+def _sofa_variation_price(html: str) -> FetchedPrice | None:
+    """Regular price of the default variation from ``window.sofacatProductData``.
+
+    Variable Sofa products leave the server-rendered
+    ``data-sofacat-regular-price`` spans empty and fill prices in the browser
+    from this payload, where each variation has ``price`` (pre-discount) next
+    to ``sale_price`` (discounted). Values are Toman.
+    """
+    match = _SOFACAT_PRODUCT_DATA_RE.search(html)
+    if match is None:
+        return None
+    try:
+        data = json.loads(match.group(1))
+    except (ValueError, TypeError):
+        return None
+    variations = data.get("variations") if isinstance(data, dict) else None
+    if not isinstance(variations, list):
+        return None
+    entries = [item for item in variations if isinstance(item, dict)]
+    if not entries:
+        return None
+    chosen = next((item for item in entries if item.get("is_default") is True), entries[0])
+    amount = _decimal_or_none(chosen.get("price")) or _decimal_or_none(chosen.get("sale_price"))
+    if amount is None:
+        return None
+    stock = str(chosen.get("stock") or "").lower()
+    in_stock = True if stock == "in_stock" else (False if stock == "out_of_stock" else None)
+    return FetchedPrice(amount, "IRT", in_stock)
+
+
 def _parse_sofa(html: str) -> FetchedPrice | None:
     """Sofa Mobl publishes Toman values under an ``IRR`` label.
 
-    The JSON-LD offer is the discounted price; the page's
-    ``data-sofacat-regular-price`` element carries the pre-discount price.
+    The JSON-LD offer is the discounted price; the pre-discount price lives in
+    the ``data-sofacat-regular-price`` element (simple products) or in the
+    variation payload of variable products.
     """
     parser = SofaRegularPriceParser()
     parser.feed(html)
     if parser.amount is not None:
         in_stock = _price_from_json_ld(html)
         return FetchedPrice(parser.amount, "IRT", in_stock.in_stock if in_stock else None)
+    variation = _sofa_variation_price(html)
+    if variation is not None:
+        return variation
     return _parse_toman_labelled_irr(html)
 
 

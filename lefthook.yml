@@ -6,7 +6,9 @@ pre-commit:
   commands:
     format:
       glob: "*.{ts,tsx,mts,mjs,js,json,css,md}"
-      run: pnpm exec oxfmt {staged_files}
+      # --no-error-on-unmatched-pattern: a staged file may be excluded by
+      # .oxfmtrc ignorePatterns (e.g. the generated openapi.json) as the only hit.
+      run: pnpm exec oxfmt --no-error-on-unmatched-pattern {staged_files}
       stage_fixed: true
     lint:
       glob: "*.{ts,tsx,mts}"

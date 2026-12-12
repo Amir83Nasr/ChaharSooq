@@ -6,7 +6,9 @@ from typing import Any
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
+from app.core.database import get_engine
 from app.integrations.openai_compatible import (
     AIAuthError,
     AICompletion,
@@ -15,6 +17,7 @@ from app.integrations.openai_compatible import (
     AIResponseError,
     OpenAICompatibleClient,
 )
+from app.services.ai import AIProviderError, AIService
 from tests.helpers import login, login_as, login_owner
 
 SETTINGS_URL = "/api/v1/ai/settings"
@@ -513,3 +516,65 @@ def test_stream_events_turns_an_unexpected_failure_into_a_terminal_error() -> No
     frames = list(_stream_events(AIStream(model="test-model", chunks=chunks())))
     assert any(frame.startswith("event: error") for frame in frames)
     assert not any(frame.startswith("event: done") for frame in frames)
+
+
+# ── Empty-stream retry ──────────────────────────────────────
+
+
+def _configure_ai(client: TestClient) -> None:
+    login_owner(client)
+    saved = client.put(
+        SETTINGS_URL,
+        json={
+            "base_url": "https://ai.test/v1",
+            "api_key": "sk-test",
+            "model_id": "test-model",
+        },
+    )
+    assert saved.status_code == 200, saved.text
+
+
+def test_ai_stream_retries_an_empty_provider_stream(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.services import ai as ai_service
+
+    _configure_ai(client)
+    monkeypatch.setattr(ai_service, "AI_STREAM_RETRY_DELAY_SECONDS", 0.0)
+    attempts: list[int] = []
+
+    def fake_stream(_self: object, _messages: object, *, system_prompt: str = "") -> Any:
+        attempts.append(1)
+        if len(attempts) < 3:
+            raise AIResponseError("AI provider returned an empty stream")
+        yield "پاسخ سالم"
+
+    monkeypatch.setattr(OpenAICompatibleClient, "stream", fake_stream)
+
+    with Session(get_engine()) as session:
+        stream = AIService(session).stream([{"role": "user", "content": "سلام"}])
+        assert list(stream.chunks) == ["پاسخ سالم"]
+    assert len(attempts) == 3
+
+
+def test_ai_stream_does_not_retry_after_partial_content(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.services import ai as ai_service
+
+    _configure_ai(client)
+    monkeypatch.setattr(ai_service, "AI_STREAM_RETRY_DELAY_SECONDS", 0.0)
+    attempts: list[int] = []
+
+    def fake_stream(_self: object, _messages: object, *, system_prompt: str = "") -> Any:
+        attempts.append(1)
+        yield "بخش اول"
+        raise AIResponseError("AI provider returned an empty stream")
+
+    monkeypatch.setattr(OpenAICompatibleClient, "stream", fake_stream)
+
+    with Session(get_engine()) as session:
+        with pytest.raises(AIProviderError):
+            list(AIService(session).stream([{"role": "user", "content": "سلام"}]).chunks)
+    # A partial answer must not be duplicated by a retry.
+    assert len(attempts) == 1

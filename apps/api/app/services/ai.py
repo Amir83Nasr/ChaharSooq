@@ -32,6 +32,12 @@ log = logging.getLogger("charsooq.ai")
 DEFAULT_AI_BASE_URL = "https://api.gapgpt.ir/v1"
 DEFAULT_AI_MODEL_ID = "gapgpt-deepseek-v4.1-flash"
 AI_TIMEOUT_SECONDS = 90.0
+# Some OpenAI-compatible gateways occasionally open a 200 SSE response and
+# finish it without a single content delta. Retrying a stream that produced
+# no text is safe (nothing was shown yet) and turns a visible failure into a
+# normal answer.
+AI_STREAM_EMPTY_RETRIES = 2
+AI_STREAM_RETRY_DELAY_SECONDS = 0.5
 
 AI_NOT_CONFIGURED_MESSAGE = (
     "اتصال هوش مصنوعی تنظیم نشده است؛ آدرس پایه، کلید API و شناسه مدل را در تنظیمات وارد کنید."
@@ -64,6 +70,12 @@ class EffectiveAIConfig:
     @property
     def configured(self) -> bool:
         return bool(self.base_url and self.api_key and self.model_id)
+
+
+def _is_empty_stream_error(exc: AIError) -> bool:
+    return isinstance(exc, AIResponseError) and (
+        "empty stream" in str(exc) or "empty completion" in str(exc)
+    )
 
 
 def _provider_message(exc: AIError) -> str:
@@ -156,11 +168,29 @@ class AIService:
         client = self._client(effective)
 
         def chunks() -> Iterator[str]:
-            try:
-                yield from client.stream(messages, system_prompt=effective.system_prompt)
-            except AIError as exc:
-                log.warning("AI streaming failed: %s", exc)
-                raise AIProviderError(_provider_message(exc)) from exc
+            # The loop only exits early on a provider error; the initial value
+            # keeps the final mapping typed without an unreachable assert.
+            last_error: AIError = AIResponseError("AI provider returned an empty stream")
+            for attempt in range(AI_STREAM_EMPTY_RETRIES + 1):
+                emitted = False
+                try:
+                    for chunk in client.stream(messages, system_prompt=effective.system_prompt):
+                        emitted = True
+                        yield chunk
+                    return
+                except AIError as exc:
+                    last_error = exc
+                    retryable = emitted is False and _is_empty_stream_error(exc)
+                    if not retryable or attempt == AI_STREAM_EMPTY_RETRIES:
+                        break
+                    log.info(
+                        "AI stream returned no content; retrying (%s/%s)",
+                        attempt + 1,
+                        AI_STREAM_EMPTY_RETRIES,
+                    )
+                    time.sleep(AI_STREAM_RETRY_DELAY_SECONDS)
+            log.warning("AI streaming failed: %s", last_error)
+            raise AIProviderError(_provider_message(last_error)) from last_error
 
         return AIStream(model=effective.model_id, chunks=chunks())
 

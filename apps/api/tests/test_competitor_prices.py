@@ -63,7 +63,7 @@ def test_manual_link_and_price_are_preserved_after_failed_check(
     assert saved.json()["effective_price"] == 25000000
     assert saved.json()["price_is_fresh"] is True
 
-    def fail_fetch(_store: str, _url: str) -> FetchedPrice:
+    def fail_fetch(_store: str, _url: str, **_kwargs: object) -> FetchedPrice:
         raise PriceFetchError("blocked", "تست محدودیت")
 
     monkeypatch.setattr("app.services.competitor_check.fetch_competitor_price", fail_fetch)
@@ -89,7 +89,9 @@ def test_fresh_fetched_price_wins_over_manual_fallback(
 
     monkeypatch.setattr(
         "app.services.competitor_check.fetch_competitor_price",
-        lambda _store, _url: FetchedPrice(Decimal("20000000"), "IRT", True, datetime.now(UTC)),
+        lambda _store, _url, **_kwargs: FetchedPrice(
+            Decimal("20000000"), "IRT", True, datetime.now(UTC)
+        ),
     )
     checked = client.post(f"/api/v1/competitors/{listing_id}/check")
     assert checked.status_code == 200, checked.text
@@ -144,7 +146,7 @@ def test_bulk_check_refreshes_all_active_listings(
     assert first.status_code == 201, first.text
     assert second.status_code == 201, second.text
 
-    def ok_fetch(_store: str, _url: str) -> FetchedPrice:
+    def ok_fetch(_store: str, _url: str, **_kwargs: object) -> FetchedPrice:
         return FetchedPrice(Decimal("27000000"), "IRR", True, datetime.now(UTC))
 
     monkeypatch.setattr("app.services.competitor_check.fetch_competitor_price", ok_fetch)
@@ -856,7 +858,7 @@ def test_technolife_out_of_stock_row_is_not_an_extraction_error(
 
     monkeypatch.setattr(
         "app.services.competitor_check.fetch_competitor_price",
-        lambda _store, _url: FetchedPrice(None, None, False, datetime.now(UTC)),
+        lambda _store, _url, **_kwargs: FetchedPrice(None, None, False, datetime.now(UTC)),
     )
     checked = client.post(f"/api/v1/competitors/{listing_id}/check")
     assert checked.status_code == 200, checked.text
@@ -899,7 +901,7 @@ def test_global_sync_refreshes_every_active_link(
 ) -> None:
     _seed_two_products_with_links(client)
 
-    def ok_fetch(_store: str, _url: str) -> FetchedPrice:
+    def ok_fetch(_store: str, _url: str, **_kwargs: object) -> FetchedPrice:
         return FetchedPrice(Decimal("27000000"), "IRR", True, datetime.now(UTC))
 
     monkeypatch.setattr("app.services.competitor_check.fetch_competitor_price", ok_fetch)
@@ -925,7 +927,7 @@ def test_global_sync_counts_failures_without_aborting(
 ) -> None:
     _seed_two_products_with_links(client)
 
-    def flaky_fetch(store: str, _url: str) -> FetchedPrice:
+    def flaky_fetch(store: str, _url: str, **_kwargs: object) -> FetchedPrice:
         if store == "digikala":
             return FetchedPrice(Decimal("27000000"), "IRR", True, datetime.now(UTC))
         raise PriceFetchError("blocked", "تست محدودیت")
@@ -944,7 +946,7 @@ def test_global_sync_skips_inactive_links(
     disabled = client.patch(f"/api/v1/competitors/{listings[0]['id']}", json={"is_active": False})
     assert disabled.status_code == 200, disabled.text
 
-    def ok_fetch(_store: str, _url: str) -> FetchedPrice:
+    def ok_fetch(_store: str, _url: str, **_kwargs: object) -> FetchedPrice:
         return FetchedPrice(Decimal("27000000"), "IRR", True, datetime.now(UTC))
 
     monkeypatch.setattr("app.services.competitor_check.fetch_competitor_price", ok_fetch)
@@ -1033,7 +1035,7 @@ def test_global_sync_runs_different_stores_concurrently(
     barrier = threading.Barrier(2, timeout=15)
     seen: list[str] = []
 
-    def blocking_fetch(store: str, _url: str) -> FetchedPrice:
+    def blocking_fetch(store: str, _url: str, **_kwargs: object) -> FetchedPrice:
         seen.append(store)
         barrier.wait()  # deadlocks if the two links are checked sequentially
         return FetchedPrice(Decimal("27000000"), "IRR", True, datetime.now(UTC))
@@ -1062,7 +1064,7 @@ def test_blocked_fetch_does_not_throttle_the_next_check(
 
     monkeypatch.setattr(
         "app.services.competitor_check.fetch_competitor_price",
-        lambda _store, _url: (_ for _ in ()).throw(
+        lambda _store, _url, **_kwargs: (_ for _ in ()).throw(
             PriceFetchError("blocked", "محدودیت موقت فروشگاه")
         ),
     )
@@ -1076,7 +1078,9 @@ def test_blocked_fetch_does_not_throttle_the_next_check(
     # The next check is allowed immediately because nothing was actually sent.
     monkeypatch.setattr(
         "app.services.competitor_check.fetch_competitor_price",
-        lambda _store, _url: FetchedPrice(Decimal("27000000"), "IRR", True, datetime.now(UTC)),
+        lambda _store, _url, **_kwargs: FetchedPrice(
+            Decimal("27000000"), "IRR", True, datetime.now(UTC)
+        ),
     )
     result = CompetitorService(db_session).check(listing_id)
     assert result.status == "success"
@@ -1104,7 +1108,7 @@ def test_global_sync_uses_one_worker_per_store(
     digikala_lock = threading.Lock()
     store_starts: list[str] = []
 
-    def tracking_fetch(store: str, _url: str) -> FetchedPrice:
+    def tracking_fetch(store: str, _url: str, **_kwargs: object) -> FetchedPrice:
         nonlocal digikala_calls
         if store == "digikala":
             with digikala_lock:
@@ -1139,13 +1143,20 @@ def test_global_sync_skips_links_with_fresh_price(
     fresh_row.status = "success"
     db_session.commit()
 
-    fetched: list[str] = []
+    fetched: list[tuple[str, bool]] = []
 
-    def tracking_fetch(store: str, _url: str) -> FetchedPrice:
-        fetched.append(store)
+    def tracking_fetch(store: str, _url: str, *, use_cache: bool = True) -> FetchedPrice:
+        fetched.append((store, use_cache))
         return FetchedPrice(Decimal("27000000"), "IRR", True, datetime.now(UTC))
 
     monkeypatch.setattr("app.services.competitor_check.fetch_competitor_price", tracking_fetch)
     result = CompetitorSyncService(db_session).run()
     assert (result.checked, result.updated, result.failed, result.skipped) == (1, 1, 0, 1)
-    assert fetched == ["technolife"]
+    assert fetched == [("technolife", True)]
+
+    # The manual button forces a re-check and skips the short-lived page cache,
+    # so the fresh link is fetched again from the store.
+    fetched.clear()
+    result = CompetitorSyncService(db_session).run(force=True)
+    assert (result.checked, result.updated, result.failed, result.skipped) == (2, 2, 0, 0)
+    assert sorted(fetched) == [("digikala", False), ("technolife", False)]

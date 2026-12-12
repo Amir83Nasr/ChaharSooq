@@ -989,14 +989,27 @@ def _fetch_digikala_api(product_id: str, client: httpx.Client | None = None) -> 
             active.close()
 
 
-def fetch_competitor_price(store: str, url: str, *, size_hint: str | None = None) -> FetchedPrice:
+def fetch_competitor_price(
+    store: str,
+    url: str,
+    *,
+    size_hint: str | None = None,
+    use_cache: bool = True,
+) -> FetchedPrice:
+    """Fetch one link's price.
+
+    ``use_cache=False`` forces a network request instead of answering from the
+    short-lived page cache; the manual «به‌روزرسانی قیمت رقبا» press uses it so
+    the user always gets a fresh read. The store's politeness slot still spaces
+    requests, so bypassing the cache cannot burst a store.
+    """
     safe_url = _normalise_url(url, store)
     # One DigiFresh URL can back several catalog sizes, so the chosen size is
     # part of the cache key; otherwise the first size fetched would answer for
     # every other size of the same product for the whole cache TTL.
     size_key = _size_token(size_hint) if size_hint else None
     cache_key = safe_url if size_key is None else f"{safe_url}#{size_key}"
-    cached = _cache_get(cache_key)
+    cached = _cache_get(cache_key) if use_cache else None
     if cached is not None:
         return cached
     # One rate-limit slot per logical check: robots + redirects + API share it.

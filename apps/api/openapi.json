@@ -4586,7 +4586,7 @@
           "Integrations"
         ],
         "summary": "Start competitor refresh",
-        "description": "Refreshes every active competitor link in the background and returns immediately. Poll the status endpoint for progress; `409` while another bulk run holds the lock.",
+        "description": "Refreshes every active competitor link in the background and returns immediately. A manual run re-checks every active link even when its stored price is still fresh and bypasses the short-lived page cache, so the store is queried again. Poll the status endpoint for progress; `409` while another bulk run holds the lock.",
         "operationId": "competitors_sync",
         "responses": {
           "202": {

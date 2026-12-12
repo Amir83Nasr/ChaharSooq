@@ -61,17 +61,18 @@ class CompetitorSyncService:
         if not self._state.try_acquire(now=datetime.now(UTC), lock_seconds=LOCK_SECONDS):
             raise CompetitorSyncBusyError("به‌روزرسانی دیگری در حال اجراست")
 
-    def run(self) -> CompetitorSyncResult:
+    def run(self, *, force: bool = False) -> CompetitorSyncResult:
         self.acquire()
-        return self.run_acquired()
+        return self.run_acquired(force=force)
 
-    def run_acquired(self) -> CompetitorSyncResult:
-        """Check every stale link. Caller already holds the lock.
+    def run_acquired(self, *, force: bool = False) -> CompetitorSyncResult:
+        """Check every active link. Caller already holds the lock.
 
-        Links with a fresh successful price are skipped rather than fetched
-        again: a bulk refresh repeated sooner than the configured price TTL
-        would otherwise re-spend one politeness slot per link for no new data.
-        This is the dominant cost as the link count grows.
+        Scheduled runs skip links with a fresh successful price: a bulk refresh
+        sooner than the configured price TTL would otherwise re-spend one
+        politeness slot per link for no new data. A manual run passes
+        ``force=True`` so the button behaves like the per-product «بررسی لینک»:
+        every active link is fetched again even when its stored price is fresh.
         """
         now = datetime.now(UTC)
         try:
@@ -84,14 +85,14 @@ class CompetitorSyncService:
                     skipped += 1
                     continue
                 last_success = row.last_success_at
-                if last_success is not None:
+                if not force and last_success is not None:
                     if last_success.tzinfo is None:
                         last_success = last_success.replace(tzinfo=UTC)
                     if now - last_success < ttl:
                         skipped += 1
                         continue
                 active.append(row)
-            results = self._check_many(active)
+            results = self._check_many(active, force=force)
         except Exception as exc:  # noqa: BLE001 — record, then let the caller classify
             self._fail(now, exc)
             raise
@@ -118,7 +119,7 @@ class CompetitorSyncService:
         )
         return result
 
-    def _check_many(self, rows: list[CompetitorListing]) -> dict[int, bool]:
+    def _check_many(self, rows: list[CompetitorListing], *, force: bool = False) -> dict[int, bool]:
         """Refresh links with one worker per store.
 
         Every store owns its worker and processes its links sequentially, so
@@ -134,7 +135,9 @@ class CompetitorSyncService:
         if not rows:
             return {}
         if self._session_factory is None:
-            return {row.id: self._check_one(self._session, row.id) for row in rows}
+            return {
+                row.id: self._check_one(self._session, row.id, use_cache=not force) for row in rows
+            }
 
         by_store: dict[str, list[int]] = {}
         for row in rows:
@@ -142,14 +145,14 @@ class CompetitorSyncService:
         outcomes: dict[int, bool] = {}
         with ThreadPoolExecutor(max_workers=min(MAX_WORKERS, len(by_store))) as pool:
             futures = {
-                pool.submit(self._check_store, listing_ids): store
+                pool.submit(self._check_store, listing_ids, use_cache=not force): store
                 for store, listing_ids in by_store.items()
             }
             for future in as_completed(futures):
                 outcomes.update(future.result())
         return outcomes
 
-    def _check_store(self, listing_ids: list[int]) -> dict[int, bool]:
+    def _check_store(self, listing_ids: list[int], *, use_cache: bool = True) -> dict[int, bool]:
         factory = self._session_factory
         if factory is None:  # pragma: no cover — guarded by _check_many
             raise RuntimeError("session factory is required for concurrent checks")
@@ -158,17 +161,17 @@ class CompetitorSyncService:
         # isolated from every other store's transaction.
         with factory() as session:
             for listing_id in listing_ids:
-                results[listing_id] = self._check_one(session, listing_id)
+                results[listing_id] = self._check_one(session, listing_id, use_cache=use_cache)
                 session.commit()
         return results
 
     @staticmethod
-    def _check_one(session: Session, listing_id: int) -> bool:
+    def _check_one(session: Session, listing_id: int, *, use_cache: bool = True) -> bool:
         repo = CompetitorRepository(session)
         row = repo.get(listing_id)
         if row is None or not row.is_active:
             return False
-        ok = _apply_check(row, datetime.now(UTC))
+        ok = _apply_check(row, datetime.now(UTC), use_cache=use_cache)
         repo.flush()
         return ok
 

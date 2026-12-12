@@ -108,7 +108,7 @@ def test_daily_change_compares_with_previous_day(
         "https://sofamobl.com/product/carloos-sofa-manya/",
     )
 
-    def fake_fetch(_store: str, _url: str) -> FetchedPrice:
+    def fake_fetch(_store: str, _url: str, **_kwargs: object) -> FetchedPrice:
         return FetchedPrice(Decimal("100000000"), "IRT", True, datetime.now(UTC))
 
     monkeypatch.setattr("app.services.competitor_check.fetch_competitor_price", fake_fetch)
@@ -274,7 +274,9 @@ def test_digifresh_check_passes_the_product_name_as_size_hint(
     )
     captured: dict[str, str | None] = {}
 
-    def fake_fetch(_store: str, _url: str, *, size_hint: str | None = None) -> FetchedPrice:
+    def fake_fetch(
+        _store: str, _url: str, *, size_hint: str | None = None, **_kwargs: object
+    ) -> FetchedPrice:
         captured["size_hint"] = size_hint
         return FetchedPrice(Decimal("46780000"), "IRT", True, datetime.now(UTC))
 
@@ -291,7 +293,9 @@ _DIGIFRESH_OPTIONS = (
 )
 
 
-def _size_option_fetch(_store: str, _url: str, *, size_hint: str | None = None) -> FetchedPrice:
+def _size_option_fetch(
+    _store: str, _url: str, *, size_hint: str | None = None, **_kwargs: object
+) -> FetchedPrice:
     token = prices._size_token(size_hint) if size_hint else None
     chosen = next(
         (item for item in _DIGIFRESH_OPTIONS if prices._size_token(item.label) == token),

@@ -115,8 +115,10 @@ def _run_competitor_manual() -> None:
     with factory() as session:
         try:
             # A factory is passed so the refresh can fan out across links with
-            # one independent Session per concurrent worker.
-            CompetitorSyncService(session, session_factory=factory).run_acquired()
+            # one independent Session per concurrent worker. `force` re-checks
+            # every active link even when its stored price is still fresh — a
+            # manual press must behave like the per-product link check.
+            CompetitorSyncService(session, session_factory=factory).run_acquired(force=True)
         except Exception:  # noqa: BLE001 — failure is recorded in sync state
             log.exception("manual competitor refresh failed")
 
@@ -290,8 +292,10 @@ def competitors_status(
     summary="Start competitor refresh",
     description=(
         "Refreshes every active competitor link in the background and returns "
-        "immediately. Poll the status endpoint for progress; `409` while "
-        "another bulk run holds the lock."
+        "immediately. A manual run re-checks every active link even when its "
+        "stored price is still fresh and bypasses the short-lived page cache, "
+        "so the store is queried again. Poll the status endpoint for progress; "
+        "`409` while another bulk run holds the lock."
     ),
     responses={409: CONFLICT},
 )

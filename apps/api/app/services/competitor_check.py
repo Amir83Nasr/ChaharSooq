@@ -14,13 +14,18 @@ from app.integrations.competitor_prices import PriceFetchError, fetch_competitor
 from app.models.competitor import CompetitorListing, CompetitorPriceObservation
 
 
-def apply_competitor_check(row: CompetitorListing, now: datetime) -> bool:
+def apply_competitor_check(
+    row: CompetitorListing, now: datetime, *, use_cache: bool = True
+) -> bool:
     """Refresh one row in place; True when the fetch succeeded.
 
     ``last_checked_at`` is only written when a request was actually attempted.
     A fetch blocked by the store's local cooldown sends nothing, so the row
     stays immediately eligible for a later check instead of being throttled
     by ``CompetitorService.check`` for one full interval.
+
+    ``use_cache=False`` is the manual bulk refresh: it ignores the short-lived
+    page cache so the user always sees a fresh price.
     """
     try:
         # A DigiFresh URL prices one size per option. The size chosen in the
@@ -33,9 +38,11 @@ def apply_competitor_check(row: CompetitorListing, now: datetime) -> bool:
             elif row.product is not None:
                 size_hint = row.product.name
         if size_hint is not None:
-            result = fetch_competitor_price(row.store, row.url, size_hint=size_hint)
+            result = fetch_competitor_price(
+                row.store, row.url, size_hint=size_hint, use_cache=use_cache
+            )
         else:
-            result = fetch_competitor_price(row.store, row.url)
+            result = fetch_competitor_price(row.store, row.url, use_cache=use_cache)
     except PriceFetchError as exc:
         row.status = exc.status
         row.last_error = str(exc)[:500]

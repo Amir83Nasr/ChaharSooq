@@ -378,6 +378,7 @@ export interface SettingsOut {
   default_page_size: number
   sync_interval_minutes: number
   competitor_sync_interval_minutes: number
+  competitor_price_alert_percent: number
   suggested_price_formulas: SuggestedPriceFormula[]
   product_table_columns: ProductTableColumn[]
 }
@@ -440,6 +441,7 @@ export interface SettingsUpdate {
   default_page_size?: number
   sync_interval_minutes?: number
   competitor_sync_interval_minutes?: number
+  competitor_price_alert_percent?: number
   suggested_price_formulas?: SuggestedPriceFormula[]
   product_table_columns?: ProductTableColumn[]
 }

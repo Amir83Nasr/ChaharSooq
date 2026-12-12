@@ -28,6 +28,13 @@ DEFAULT_COMPETITOR_SYNC_INTERVAL_MINUTES = 1440
 MIN_COMPETITOR_SYNC_INTERVAL_MINUTES = 15
 MAX_COMPETITOR_SYNC_INTERVAL_MINUTES = 10080
 
+# Dashboard price alert: exact-competitor products whose price differs from the
+# fresh competitor price by at least this percentage (either direction).
+COMPETITOR_PRICE_ALERT_PERCENT_KEY = "competitor_price_alert_percent"
+DEFAULT_COMPETITOR_PRICE_ALERT_PERCENT = 10
+MIN_COMPETITOR_PRICE_ALERT_PERCENT = 0
+MAX_COMPETITOR_PRICE_ALERT_PERCENT = 1000
+
 BACKUP_ENABLED_KEY = "backup_enabled"
 # The owner opts in to the schedule; a manual backup is always available.
 DEFAULT_BACKUP_ENABLED = False
@@ -69,6 +76,7 @@ class SettingsService:
             "default_page_size": self.get_page_size(),
             "sync_interval_minutes": self.get_sync_interval(),
             "competitor_sync_interval_minutes": self.get_competitor_sync_interval(),
+            "competitor_price_alert_percent": self.get_competitor_price_alert_percent(),
             "suggested_price_formulas": self.get_suggested_price_formulas(),
             "product_table_columns": self.get_product_table_columns(),
         }
@@ -153,6 +161,23 @@ class SettingsService:
     def update_competitor_sync_interval(self, minutes: int) -> int:
         self._settings.upsert(COMPETITOR_SYNC_INTERVAL_KEY, str(minutes))
         return minutes
+
+    def get_competitor_price_alert_percent(self) -> int:
+        row = self._settings.get(COMPETITOR_PRICE_ALERT_PERCENT_KEY)
+        if row is None:
+            return DEFAULT_COMPETITOR_PRICE_ALERT_PERCENT
+        try:
+            value = int(row.value)
+        except ValueError:
+            return DEFAULT_COMPETITOR_PRICE_ALERT_PERCENT
+        return min(
+            max(value, MIN_COMPETITOR_PRICE_ALERT_PERCENT),
+            MAX_COMPETITOR_PRICE_ALERT_PERCENT,
+        )
+
+    def update_competitor_price_alert_percent(self, percent: int) -> int:
+        self._settings.upsert(COMPETITOR_PRICE_ALERT_PERCENT_KEY, str(percent))
+        return percent
 
     def get_backup_enabled(self) -> bool:
         row = self._settings.get(BACKUP_ENABLED_KEY)

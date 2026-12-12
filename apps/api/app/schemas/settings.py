@@ -28,6 +28,12 @@ class SettingsOut(BaseModel):
     default_page_size: int = Field(description="Products per page; 0 means show all.")
     sync_interval_minutes: int = Field(description="Product sync interval.")
     competitor_sync_interval_minutes: int = Field(description="Bulk competitor refresh interval.")
+    competitor_price_alert_percent: int = Field(
+        description=(
+            "Dashboard price-alert cutoff: exact-competitor products whose price differs "
+            "from the fresh competitor price by at least this percentage."
+        )
+    )
     suggested_price_formulas: list[SuggestedPriceFormulaOut] = Field(
         description="Per-category competitor weight for the suggested price."
     )
@@ -46,6 +52,7 @@ class SettingsUpdateIn(BaseModel):
                     "default_page_size": 20,
                     "sync_interval_minutes": 720,
                     "competitor_sync_interval_minutes": 1440,
+                    "competitor_price_alert_percent": 10,
                     "suggested_price_formulas": [{"top_group": "فرش", "weight": 0.4}],
                     "product_table_columns": ["name", "price", "stock"],
                 }
@@ -64,6 +71,12 @@ class SettingsUpdateIn(BaseModel):
     )
     competitor_sync_interval_minutes: int | None = Field(
         default=None, ge=15, le=10080, description="Bulk competitor refresh interval, in minutes."
+    )
+    competitor_price_alert_percent: int | None = Field(
+        default=None,
+        ge=0,
+        le=1000,
+        description="Dashboard price-alert cutoff, in percent of the competitor price.",
     )
     suggested_price_formulas: list[SuggestedPriceFormulaIn] | None = Field(
         default=None, description="Replaces the saved list; omit to keep the current weights."

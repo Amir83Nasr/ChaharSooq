@@ -48,6 +48,7 @@ def update_settings(
     page_size = svc.get_page_size()
     interval = svc.get_sync_interval()
     competitor_interval = svc.get_competitor_sync_interval()
+    price_alert_percent = svc.get_competitor_price_alert_percent()
     formulas = svc.get_suggested_price_formulas()
     product_columns = svc.get_product_table_columns()
     if payload.low_stock_threshold is not None:
@@ -60,6 +61,10 @@ def update_settings(
         competitor_interval = svc.update_competitor_sync_interval(
             payload.competitor_sync_interval_minutes
         )
+    if payload.competitor_price_alert_percent is not None:
+        price_alert_percent = svc.update_competitor_price_alert_percent(
+            payload.competitor_price_alert_percent
+        )
     if payload.suggested_price_formulas is not None:
         formulas = svc.update_suggested_price_formulas(payload.suggested_price_formulas)
     if payload.product_table_columns is not None:
@@ -70,6 +75,7 @@ def update_settings(
             "default_page_size": page_size,
             "sync_interval_minutes": interval,
             "competitor_sync_interval_minutes": competitor_interval,
+            "competitor_price_alert_percent": price_alert_percent,
             "suggested_price_formulas": formulas,
             "product_table_columns": product_columns,
         }

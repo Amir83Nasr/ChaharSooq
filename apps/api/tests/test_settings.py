@@ -32,6 +32,7 @@ def test_settings_default_update_and_partial_keep(client: TestClient) -> None:
         "default_page_size": 0,
         "sync_interval_minutes": 1440,
         "competitor_sync_interval_minutes": 1440,
+        "competitor_price_alert_percent": 10,
         "suggested_price_formulas": [],
         "product_table_columns": DEFAULT_PRODUCT_TABLE_COLUMNS,
     }
@@ -48,6 +49,7 @@ def test_settings_default_update_and_partial_keep(client: TestClient) -> None:
         "default_page_size": 500,
         "sync_interval_minutes": 1440,
         "competitor_sync_interval_minutes": 1440,
+        "competitor_price_alert_percent": 10,
         "suggested_price_formulas": [],
         "product_table_columns": DEFAULT_PRODUCT_TABLE_COLUMNS,
     }
@@ -104,6 +106,33 @@ def test_settings_competitor_sync_interval_update_and_reject(client: TestClient)
     )
     assert (
         client.put("/api/v1/settings", json={"competitor_sync_interval_minutes": 20000}).status_code
+        == 422
+    )
+
+
+def test_settings_competitor_price_alert_percent_update_and_reject(client: TestClient) -> None:
+    login(client)
+    r = client.put(
+        "/api/v1/settings",
+        json={"competitor_price_alert_percent": 15},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["competitor_price_alert_percent"] == 15
+    # A later partial update keeps it.
+    kept = client.put("/api/v1/settings", json={"low_stock_threshold": 2})
+    assert kept.json()["competitor_price_alert_percent"] == 15
+    assert (
+        client.put(
+            "/api/v1/settings",
+            json={"competitor_price_alert_percent": -1},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.put(
+            "/api/v1/settings",
+            json={"competitor_price_alert_percent": 1001},
+        ).status_code
         == 422
     )
 

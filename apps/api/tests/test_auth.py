@@ -29,8 +29,12 @@ def _cookie_header(response, name: str = _COOKIE) -> str:
 @contextmanager
 def _auth_client(monkeypatch: pytest.MonkeyPatch, **env: str) -> Iterator[TestClient]:
     """Fresh app/client with explicit env overrides for cookie-policy tests."""
-    from app.core import config
+    from app.core import backup_scheduler, config, scheduler
 
+    # APP_ENV=production would start the background sync/backup threads; they
+    # write to the same in-memory SQLite connection as the request under test.
+    monkeypatch.setattr(scheduler, "build_scheduler", lambda: None)
+    monkeypatch.setattr(backup_scheduler, "build_backup_scheduler", lambda: None)
     reset_engine()
     reset_rate_limits()
     for key, value in env.items():

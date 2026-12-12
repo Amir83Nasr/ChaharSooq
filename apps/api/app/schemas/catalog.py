@@ -27,13 +27,44 @@ class CategoryOut(BaseModel):
 
 
 class SaleTypeOut(BaseModel):
-    """Parsina sale type (نوع فروش); `id` is the value stored on a product."""
+    """Parsina sale type (نوع فروش) — the shop's sales plan.
+
+    Parsina supplies `id`, `code`, and `title`; the installment settings are
+    configured locally and survive catalog re-syncs.
+    """
 
     id: int
     code: int | None = None
     title: str
+    prepayment_percent: int | None = Field(
+        default=None, description="Prepayment as a percent of the invoice; null when unset."
+    )
+    installment_count: int | None = Field(
+        default=None, description="Number of installments; null when unset."
+    )
+    is_active: bool = Field(description="Whether the plan may be used for new sales.")
+    description: str | None = Field(
+        default=None, description="Admin note shown with the plan; null when empty."
+    )
 
     model_config = {"from_attributes": True}
+
+
+class SaleTypeUpdate(BaseModel):
+    """Local installment settings for one sale type."""
+
+    prepayment_percent: int | None = Field(
+        default=None, ge=0, le=100, description="Prepayment as a percent of the invoice."
+    )
+    installment_count: int | None = Field(
+        default=None, ge=0, le=120, description="Number of installments."
+    )
+    is_active: bool | None = Field(
+        default=None, description="False stops the plan from being offered for new sales."
+    )
+    description: str | None = Field(
+        default=None, max_length=1000, description="Admin note; null clears it."
+    )
 
 
 class ProductIn(BaseModel):

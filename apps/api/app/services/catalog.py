@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Category, SaleType
 from app.repositories import CategoryRepository, SaleTypeRepository
-from app.schemas import CategoryIn
+from app.schemas import CategoryIn, SaleTypeUpdate
 
 
 class CategoryService:
@@ -38,3 +38,18 @@ class SaleTypeService:
 
     def list(self) -> list[SaleType]:
         return self._repos.list()
+
+    def update(self, sale_type_id: int, payload: SaleTypeUpdate) -> SaleType | None:
+        """Apply the provided plan settings; unknown sale types return None."""
+        sale_type = self._repos.get(sale_type_id)
+        if sale_type is None:
+            return None
+        values = payload.model_dump(exclude_unset=True)
+        self._repos.update_plan(
+            sale_type,
+            prepayment_percent=values.get("prepayment_percent", sale_type.prepayment_percent),
+            installment_count=values.get("installment_count", sale_type.installment_count),
+            is_active=values.get("is_active", sale_type.is_active),
+            description=values.get("description", sale_type.description),
+        )
+        return sale_type

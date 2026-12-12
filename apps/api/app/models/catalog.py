@@ -4,7 +4,7 @@ from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, Numeric, String
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -33,7 +33,9 @@ class SaleType(Base):
     """Parsina sale type (نوع فروش) — the price tier a product's price belongs to.
 
     `id` is Parsina's `id` (the value `LoadByFilter?Saletype=` accepts), and
-    `code` is its display code. Reference rows are refreshed by the catalog sync.
+    `code` is its display code. The catalog sync refreshes Parsina's columns
+    (`code`, `title`, `synced_at`) and leaves the plan settings below — local
+    to Charsooq — untouched.
     """
 
     __tablename__ = "sale_types"
@@ -41,6 +43,11 @@ class SaleType(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     code: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     title: Mapped[str] = mapped_column(String(120), nullable=False)
+    # Plan settings: the installment terms the shop offers for this sale type.
+    prepayment_percent: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    installment_count: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
     synced_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
     )

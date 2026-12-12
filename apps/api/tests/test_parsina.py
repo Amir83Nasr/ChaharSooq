@@ -35,7 +35,7 @@ from app.services.sync import (
     SyncNotConfiguredError,
     run_scheduled_sync,
 )
-from tests.helpers import login
+from tests.helpers import login, login_as
 
 SETTINGS = ParsinaSettings(
     parsina_base_url="http://parsina.test/Api/V1",
@@ -185,12 +185,108 @@ def test_sync_uses_cash_sale_type_and_stores_reference_rows(session: Session) ->
 
 def test_sale_types_endpoint_lists_reference_rows(client: TestClient, session: Session) -> None:
     login(client)
-    session.add(SaleType(id=1, code=1, title="نقدی", synced_at=datetime.now(UTC)))
+    session.add(
+        SaleType(
+            id=1,
+            code=1,
+            title="نقدی",
+            prepayment_percent=30,
+            installment_count=6,
+            synced_at=datetime.now(UTC),
+        )
+    )
     session.commit()
 
     response = client.get("/api/v1/sale-types")
     assert response.status_code == 200
-    assert response.json() == [{"id": 1, "code": 1, "title": "نقدی"}]
+    assert response.json() == [
+        {
+            "id": 1,
+            "code": 1,
+            "title": "نقدی",
+            "prepayment_percent": 30,
+            "installment_count": 6,
+            "is_active": True,
+            "description": None,
+        }
+    ]
+
+
+def test_sale_type_plan_update_is_partial_and_admin_only(
+    client: TestClient, session: Session
+) -> None:
+    login(client)
+    session.add(SaleType(id=8, code=4, title="6 ماهه", synced_at=datetime.now(UTC)))
+    session.commit()
+
+    response = client.patch(
+        "/api/v1/sale-types/8",
+        json={
+            "prepayment_percent": 20,
+            "installment_count": 6,
+            "is_active": False,
+            "description": "طرح ویژه فروش زمستان",
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["prepayment_percent"] == 20
+    assert response.json()["installment_count"] == 6
+    assert response.json()["is_active"] is False
+    assert response.json()["description"] == "طرح ویژه فروش زمستان"
+
+    # Omitted fields keep their current value.
+    response = client.patch("/api/v1/sale-types/8", json={"installment_count": 9})
+    assert response.status_code == 200
+    assert response.json()["prepayment_percent"] == 20
+    assert response.json()["installment_count"] == 9
+    assert response.json()["is_active"] is False
+    assert response.json()["description"] == "طرح ویژه فروش زمستان"
+
+    assert client.patch("/api/v1/sale-types/999", json={"is_active": False}).status_code == 404
+
+
+def test_sale_type_plan_update_forbidden_for_viewer(client: TestClient, session: Session) -> None:
+    login(client)
+    created = client.post(
+        "/api/v1/users",
+        json={"username": "plans-viewer", "password": "viewer-pass-123", "role": "viewer"},
+    )
+    assert created.status_code == 201, created.text
+    session.add(SaleType(id=1, code=1, title="نقدی", synced_at=datetime.now(UTC)))
+    session.commit()
+
+    login_as(client, "plans-viewer", "viewer-pass-123")
+    assert client.patch("/api/v1/sale-types/1", json={"is_active": False}).status_code == 403
+
+
+def test_sync_preserves_local_plan_settings(session: Session) -> None:
+    session.add(
+        SaleType(
+            id=1,
+            code=1,
+            title="نقدی",
+            prepayment_percent=25,
+            installment_count=4,
+            is_active=False,
+            description="طرح آزمایشی",
+            synced_at=datetime.now(UTC),
+        )
+    )
+    # A stale reference row (e.g. the same plan saved under an older id).
+    session.add(SaleType(id=3, code=3, title="۹ ماهه", synced_at=datetime.now(UTC)))
+    session.commit()
+    fake = FakeParsina(
+        _goods(_good(1, "A-1", "یک")),
+        sale_types=[{"id": 1, "code": 1, "Title": "نقدی"}],
+    )
+    ProductSyncService(session, settings=SETTINGS, transport=httpx.MockTransport(fake)).run()
+
+    stored = session.execute(select(SaleType).where(SaleType.id == 1)).scalar_one()
+    assert stored.title == "نقدی"
+    assert (stored.prepayment_percent, stored.installment_count, stored.is_active) == (25, 4, False)
+    assert stored.description == "طرح آزمایشی"
+    # The source set is authoritative, so the unreported row is gone.
+    assert session.get(SaleType, 3) is None
 
 
 def test_client_refreshes_token_once_on_401() -> None:

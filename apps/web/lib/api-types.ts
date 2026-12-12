@@ -7,11 +7,26 @@ export interface CategoryOut {
   created_at: string
 }
 
-/** Parsina sale type (نوع فروش); products point at one by `id`. */
+/** Parsina sale type (نوع فروش) with Charsooq's local plan terms. */
 export interface SaleTypeOut {
   id: number
   code: number | null
   title: string
+  /** Prepayment as a percent of the invoice; null when not set. */
+  prepayment_percent: number | null
+  /** Number of installments; null when not set. */
+  installment_count: number | null
+  is_active: boolean
+  /** Admin note shown with the plan; null when empty. */
+  description: string | null
+}
+
+/** Local installment terms for one sale type; omitted fields stay unchanged. */
+export interface SaleTypeUpdate {
+  prepayment_percent?: number | null
+  installment_count?: number | null
+  is_active?: boolean
+  description?: string | null
 }
 
 export type ProductSort =

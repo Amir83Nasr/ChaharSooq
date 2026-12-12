@@ -39,6 +39,45 @@ class SaleTypeRepository:
     def list(self) -> list[SaleType]:
         return list(self._session.execute(select(SaleType).order_by(SaleType.id)).scalars().all())
 
+    def get(self, sale_type_id: int) -> SaleType | None:
+        return self._session.get(SaleType, sale_type_id)
+
     def upsert(self, rows: list[SaleType]) -> None:
+        """Replace the Parsina reference set; local plan settings survive a re-sync.
+
+        Parsina owns the list itself: a row it no longer reports is stale (for
+        example the same plan saved under an older id) and would otherwise
+        linger beside its replacement as a duplicate.
+        """
+        ids = {row.id for row in rows}
+        existing = {
+            row.id: row
+            for row in self._session.execute(select(SaleType).where(SaleType.id.in_(ids))).scalars()
+        }
         for row in rows:
-            self._session.merge(row)
+            current = existing.get(row.id)
+            if current is None:
+                self._session.add(row)
+                continue
+            current.code = row.code
+            current.title = row.title
+            current.synced_at = row.synced_at
+
+        stale = self._session.execute(select(SaleType).where(SaleType.id.not_in(ids)))
+        for row in stale.scalars():
+            self._session.delete(row)
+
+    def update_plan(
+        self,
+        sale_type: SaleType,
+        *,
+        prepayment_percent: int | None,
+        installment_count: int | None,
+        is_active: bool,
+        description: str | None,
+    ) -> None:
+        sale_type.prepayment_percent = prepayment_percent
+        sale_type.installment_count = installment_count
+        sale_type.is_active = is_active
+        sale_type.description = description
+        self._session.flush()

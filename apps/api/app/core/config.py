@@ -442,6 +442,8 @@ class Settings(DatabaseSettings):
         ]
     )
     # Development-only product catalog (app_env=development); ignored in production.
+    # Relative values resolve against the repo root, not the process CWD: turbo
+    # starts the API from `apps/api`, while the fixture lives in `<repo>/data`.
     products_csv_path: str = Field(default=str(_DEFAULT_PRODUCTS_CSV_PATH))
     # Production sync simulation: when set, APP_ENV=production syncs products
     # from this dev database instead of the live Parsina API, through the same
@@ -478,6 +480,12 @@ class Settings(DatabaseSettings):
                     return cast(list[str], parsed)
             return [o.strip() for o in raw.split(",") if o.strip()]
         return value
+
+    @field_validator("products_csv_path")
+    @classmethod
+    def _resolve_products_csv_path(cls, value: str) -> str:
+        path = Path(value).expanduser()
+        return str(path if path.is_absolute() else _REPO_ROOT / path)
 
     @model_validator(mode="after")
     def _fail_fast_on_default_secret(self) -> "Settings":

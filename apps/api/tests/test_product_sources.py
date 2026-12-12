@@ -323,6 +323,18 @@ def test_source_selection_by_environment(tmp_path: Path, monkeypatch: pytest.Mon
     assert dev.label == "dev" and dev.is_configured is True
 
 
+def test_products_csv_path_resolves_against_repo_root(tmp_path: Path) -> None:
+    # Turbo starts the API from `apps/api`; a relative fixture path must still
+    # point at the repo-root `data/` directory, never the process CWD.
+    repo_root = Path(__file__).resolve().parents[3]
+    relative = Settings(app_env="development", products_csv_path="./data/parsina.csv")
+    assert relative.products_csv_path == str(repo_root / "data" / "parsina.csv")
+
+    absolute_path = str(tmp_path / "catalog.csv")
+    absolute = Settings(app_env="development", products_csv_path=absolute_path)
+    assert absolute.products_csv_path == absolute_path
+
+
 def test_fixture_dir_is_disabled_for_production(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

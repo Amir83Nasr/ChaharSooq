@@ -56,6 +56,7 @@ function appendProductParams(
     search.set("max_stock", String(params.max_stock))
   if (params.in_stock !== undefined)
     search.set("in_stock", String(params.in_stock))
+  if (params.price_alert) search.set("price_alert", "true")
   if (params.sort) search.set("sort", params.sort)
   if (params.page) search.set("page", String(params.page))
   if (params.page_size !== undefined)

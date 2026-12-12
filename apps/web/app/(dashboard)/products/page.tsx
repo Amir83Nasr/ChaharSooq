@@ -2,7 +2,7 @@
 
 // NOTE: metadata lives in ./layout.tsx (client page cannot export it).
 
-import { useSearchParams } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react"
 
 import { ErrorState } from "@workspace/ui/feedback/state"
@@ -56,8 +56,10 @@ function stockFromParam(value: string | null): StockFilter {
 }
 
 function ProductsPageContent() {
+  const router = useRouter()
   const searchParams = useSearchParams()
   const stockParam = searchParams.get("stock")
+  const priceAlertParam = searchParams.get("price_alert")
   const { canManage } = useSession()
   const { view, page, error, settings, syncBaseline } = useProductsStore()
 
@@ -74,14 +76,21 @@ function ProductsPageContent() {
 
   const goLogin = useCallback(() => leaveToLogin(), [])
 
-  // Deep-linkable from the dashboard KPI cards (?stock=low / ?stock=out).
-  // Prime it before the first fetch so the initial request carries the filter.
+  // Deep-linkable from the dashboard alert cards (?stock=low / ?price_alert=1).
+  // Prime it before the first fetch so the initial request carries the filter,
+  // then drop the params from the URL: a refresh must open the default table.
   useEffect(() => {
     if (stockParam !== null) {
       primeProductsView({ stock: stockFromParam(stockParam) })
     }
+    if (priceAlertParam !== null) {
+      primeProductsView({ priceAlert: priceAlertParam === "1" })
+    }
+    if (stockParam !== null || priceAlertParam !== null) {
+      router.replace("/products")
+    }
     void ensureProductsLoaded()
-  }, [stockParam])
+  }, [stockParam, priceAlertParam, router])
 
   useEffect(() => {
     const t = setTimeout(
@@ -148,6 +157,7 @@ function ProductsPageContent() {
     view.sort !== "category" ||
     view.stock !== "all" ||
     view.pinned ||
+    view.priceAlert ||
     minPrice.trim() !== "" ||
     maxPrice.trim() !== ""
   const activeFilterCount =
@@ -156,6 +166,7 @@ function ProductsPageContent() {
     (view.sort !== "category" ? 1 : 0) +
     (view.stock !== "all" ? 1 : 0) +
     (view.pinned ? 1 : 0) +
+    (view.priceAlert ? 1 : 0) +
     (minPrice.trim() !== "" ? 1 : 0) +
     (maxPrice.trim() !== "" ? 1 : 0)
 
@@ -173,6 +184,7 @@ function ProductsPageContent() {
     stock: view.stock,
     market: view.market,
     pinned: view.pinned,
+    priceAlert: view.priceAlert,
     minPrice,
     maxPrice,
     hasFilters,
@@ -184,6 +196,8 @@ function ProductsPageContent() {
     onMarketChange: (value: CompetitorMarketFilter) =>
       setProductsView({ market: value }),
     onPinnedChange: (value: boolean) => setProductsView({ pinned: value }),
+    onPriceAlertChange: (value: boolean) =>
+      setProductsView({ priceAlert: value }),
     onMinPrice: setMinPrice,
     onMaxPrice: setMaxPrice,
     onClear: clearFilters,
@@ -206,6 +220,7 @@ function ProductsPageContent() {
       min_price: toNumber(view.minPrice),
       max_price: toNumber(view.maxPrice),
       pinned: view.pinned || undefined,
+      price_alert: view.priceAlert || undefined,
       sort: view.sort,
     }
     if (view.stock === "in" || view.stock === "out") {

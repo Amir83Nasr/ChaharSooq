@@ -112,6 +112,7 @@ def _has_filters(filters: ProductFilters) -> bool:
             filters.min_stock is not None,
             filters.max_stock is not None,
             filters.in_stock is not None,
+            filters.price_alert_percent is not None,
         )
     )
 

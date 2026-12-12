@@ -43,6 +43,8 @@ interface ProductsView {
   pageSize: number
   pinned: boolean
   market: CompetitorMarketFilter
+  /** Only products in the dashboard competitor price alert. */
+  priceAlert: boolean
 }
 
 type ProductsStatus = "idle" | "loading" | "refreshing"
@@ -72,6 +74,7 @@ const INITIAL_VIEW: ProductsView = {
   pageSize: 0,
   pinned: false,
   market: "best",
+  priceAlert: false,
 }
 
 /** Page-size values the settings endpoint accepts. */
@@ -162,6 +165,7 @@ function paramsFromView(view: ProductsView): ProductFilters {
     max_price: priceParam(view.maxPrice),
     ...stockParams,
     pinned: view.pinned || undefined,
+    price_alert: view.priceAlert || undefined,
     sort: view.sort,
     page: view.page,
     page_size: view.pageSize,
@@ -298,7 +302,8 @@ function hasViewChanged(prev: ProductsView, next: ProductsView): boolean {
     prev.page !== next.page ||
     prev.pageSize !== next.pageSize ||
     prev.pinned !== next.pinned ||
-    prev.market !== next.market
+    prev.market !== next.market ||
+    prev.priceAlert !== next.priceAlert
   )
 }
 
@@ -322,6 +327,8 @@ export function setProductsView(patch: Partial<ProductsView>): void {
     (patch.minPrice !== undefined && patch.minPrice !== previous.minPrice) ||
     (patch.maxPrice !== undefined && patch.maxPrice !== previous.maxPrice) ||
     (patch.pinned !== undefined && patch.pinned !== previous.pinned) ||
+    (patch.priceAlert !== undefined &&
+      patch.priceAlert !== previous.priceAlert) ||
     (patch.pageSize !== undefined && patch.pageSize !== previous.pageSize)
 
   // Any filter/page-size change returns to the first page unless the caller
@@ -374,6 +381,8 @@ export function primeProductsView(patch: Partial<ProductsView>): void {
     (patch.minPrice !== undefined && patch.minPrice !== previous.minPrice) ||
     (patch.maxPrice !== undefined && patch.maxPrice !== previous.maxPrice) ||
     (patch.pinned !== undefined && patch.pinned !== previous.pinned) ||
+    (patch.priceAlert !== undefined &&
+      patch.priceAlert !== previous.priceAlert) ||
     (patch.pageSize !== undefined && patch.pageSize !== previous.pageSize)
   if (changesFilters && patch.page === undefined) next.page = 1
   if (!hasViewChanged(previous, next)) return

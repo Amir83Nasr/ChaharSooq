@@ -154,6 +154,10 @@ export interface DashboardGroup {
 
 export interface DashboardOverview extends InventorySummary {
   competitor_coverage: number
+  /** Exact-competitor products whose fresh price gap reaches the cutoff. */
+  price_alerts: number
+  /** Configured price-alert cutoff, in percent. */
+  price_alert_percent: number
   /** Active products compared directly with a competitor — coverage denominator. */
   appliance_total: number
   groups: DashboardGroup[]
@@ -461,6 +465,8 @@ export interface ProductFilters {
   min_stock?: number
   max_stock?: number
   in_stock?: boolean
+  /** Only products in the dashboard competitor price alert. */
+  price_alert?: boolean
   sort?: ProductSort
   page?: number
   page_size?: number

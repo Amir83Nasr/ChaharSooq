@@ -39,6 +39,7 @@ class ProductFilters(NamedTuple):
     min_stock: int | None
     max_stock: int | None
     in_stock: bool | None
+    price_alert_percent: int | None = None
 
 
 # Safety cap for the "show all" path (page_size=0): never serialize an
@@ -80,6 +81,27 @@ def effective_competitor_price(since: datetime) -> Case:
         (manual_fresh, manual_toman),
         (fetched_fresh, fetched_toman),
         else_=None,
+    )
+
+
+def price_alert_criterion(*, since: datetime, percent: int) -> ColumnElement[bool]:
+    """Exact-competitor products whose fresh price gap reaches `percent`.
+
+    Shared by the dashboard alert count and the `price_alert` list filter so
+    the card and the filtered table always show the same products.
+    """
+    price = effective_competitor_price(since)
+    return and_(
+        Product.pricing_mode == "exact_competitor",
+        exists(
+            select(1).where(
+                CompetitorListing.product_id == Product.id,
+                CompetitorListing.is_active.is_(True),
+                price.is_not(None),
+                price > 0,
+                func.abs(Product.price - price) * 100 >= price * percent,
+            )
+        ),
     )
 
 
@@ -185,6 +207,13 @@ def product_criteria(filters: ProductFilters) -> list[ColumnElement[bool]]:
         if filters.max_competitor_price is not None:
             price_criteria.append(current_price <= filters.max_competitor_price)
         criteria.append(exists(select(1).where(*price_criteria)))
+    if filters.price_alert_percent is not None:
+        criteria.append(
+            price_alert_criterion(
+                since=filters.competitor_price_since,
+                percent=filters.price_alert_percent,
+            )
+        )
     return criteria
 
 
@@ -364,6 +393,20 @@ class ProductRepository:
             )
             for product_id, name, our_price, store, comp_price in rows
         ]
+
+    def competitor_price_alert_count(self, *, since: datetime, percent: int) -> int:
+        """Count exact-competitor products whose fresh price gap reaches `percent`.
+
+        The alert is deliberately limited to `exact_competitor` products (the
+        ones priced directly against a competitor), and the gap can be in either
+        direction: `abs(ours − theirs) / theirs × 100 >= percent`.
+        """
+        stmt = (
+            select(func.count())
+            .select_from(Product)
+            .where(Product.is_active.is_(True), price_alert_criterion(since=since, percent=percent))
+        )
+        return int(self._session.execute(stmt).scalar_one())
 
     def coverage_and_appliance_total(self, *, since: datetime) -> tuple[int, int]:
         """Competitor coverage + direct-competitor denominator in ONE round-trip.

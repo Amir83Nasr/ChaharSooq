@@ -18,6 +18,14 @@ class DashboardOverviewOut(BaseModel):
     competitor_coverage: int = Field(
         ge=0, description="Active products with at least one fresh competitor price."
     )
+    price_alerts: int = Field(
+        ge=0,
+        description=(
+            "Exact-competitor products whose fresh competitor price differs by at "
+            "least `price_alert_percent`."
+        ),
+    )
+    price_alert_percent: int = Field(ge=0, description="Configured price-alert cutoff, in percent.")
     appliance_total: int = Field(
         ge=0,
         description=(

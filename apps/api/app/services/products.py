@@ -22,6 +22,7 @@ from app.schemas import (
     ProductPriceBoundsUpdate,
     ProductPricingModeUpdate,
 )
+from app.services.settings import SettingsService
 
 INVALID_CATEGORY_ERROR = "دسته‌بندی نامعتبر است"
 
@@ -41,6 +42,7 @@ class ProductService:
     def __init__(self, session: Session) -> None:
         self._repos = ProductRepository(session)
         self._categories = CategoryRepository(session)
+        self._settings = SettingsService(session)
 
     def filters(
         self,
@@ -59,6 +61,7 @@ class ProductService:
         min_stock: int | None,
         max_stock: int | None,
         in_stock: bool | None,
+        price_alert: bool = False,
     ) -> ProductFilters:
         """Normalise query params once; the list and the CSV export share it."""
         if min_price is not None and max_price is not None and min_price > max_price:
@@ -82,6 +85,11 @@ class ProductService:
             min_stock=min_stock,
             max_stock=max_stock,
             in_stock=in_stock,
+            # Reuse the dashboard alert's configured cutoff so the card count
+            # and the filtered table agree.
+            price_alert_percent=(
+                self._settings.get_competitor_price_alert_percent() if price_alert else None
+            ),
         )
 
     def list(
@@ -104,6 +112,7 @@ class ProductService:
         sort: ProductSort,
         page: int,
         page_size: int,
+        price_alert: bool = False,
     ) -> tuple[list[Product], int]:
         page = max(page, 1)
         # `page_size=0` is the "show all" path: capped, no offset.
@@ -127,6 +136,7 @@ class ProductService:
             in_stock=in_stock,
             pricing_mode=pricing_mode,
             pinned=pinned,
+            price_alert=price_alert,
         )
         return self._repos.list(
             filters=filters,

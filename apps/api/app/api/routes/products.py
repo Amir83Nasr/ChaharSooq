@@ -77,6 +77,13 @@ def list_products(
     in_stock: bool | None = Query(
         default=None, description="`true` for stock > 0, `false` for zero stock."
     ),
+    price_alert: bool = Query(
+        default=False,
+        description=(
+            "Only exact-competitor products whose fresh competitor price differs by at "
+            "least the configured alert percentage (same set as the dashboard alert)."
+        ),
+    ),
     sort: Literal["newest", "cheapest", "most_expensive", "alphabetical", "category"] = Query(
         default="category",
         description=(
@@ -112,6 +119,7 @@ def list_products(
         sort=sort,
         page=page,
         page_size=page_size,
+        price_alert=price_alert,
     )
     response_page_size = page_size if page_size > 0 else len(items)
     # "Show all" ignores the requested page offset, so always report page 1

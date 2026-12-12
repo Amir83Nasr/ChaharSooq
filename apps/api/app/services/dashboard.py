@@ -16,6 +16,7 @@ from app.schemas import (
     DashboardOverviewOut,
     DashboardSummaryOut,
 )
+from app.services.settings import SettingsService
 
 TOP_GROUPS_LIMIT = 6
 
@@ -31,6 +32,7 @@ class _BrandBucket(TypedDict):
 class DashboardService:
     def __init__(self, session: Session) -> None:
         self._products = ProductRepository(session)
+        self._settings = SettingsService(session)
 
     def _price_since(self) -> datetime:
         return datetime.now(UTC) - timedelta(hours=get_settings().competitor_price_ttl_hours)
@@ -41,9 +43,9 @@ class DashboardService:
             DashboardGroupOut(name=name, count=count, stock_value=stock_value)
             for name, count, stock_value in self._products.stock_by_group(limit=TOP_GROUPS_LIMIT)
         ]
-        coverage, appliance_total = self._products.coverage_and_appliance_total(
-            since=self._price_since()
-        )
+        since = self._price_since()
+        coverage, appliance_total = self._products.coverage_and_appliance_total(since=since)
+        price_alert_percent = self._settings.get_competitor_price_alert_percent()
         return DashboardOverviewOut(
             total=summary["total"],
             in_stock=summary["in_stock"],
@@ -51,6 +53,10 @@ class DashboardService:
             out=summary["out"],
             stock_value=summary["stock_value"],
             competitor_coverage=coverage,
+            price_alerts=self._products.competitor_price_alert_count(
+                since=since, percent=price_alert_percent
+            ),
+            price_alert_percent=price_alert_percent,
             appliance_total=appliance_total,
             groups=groups,
         )

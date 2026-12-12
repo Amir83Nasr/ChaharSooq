@@ -34,6 +34,8 @@ def test_dashboard_overview_empty(client: TestClient) -> None:
         "out": 0,
         "stock_value": 0,
         "competitor_coverage": 0,
+        "price_alerts": 0,
+        "price_alert_percent": 10,
         "appliance_total": 0,
         "groups": [],
     }
@@ -164,6 +166,65 @@ def test_dashboard_coverage_counts_appliances_only(client: TestClient, session: 
     # The rug has a fresh price too, but only appliances count on both sides.
     assert body["competitor_coverage"] == 1
     assert body["appliance_total"] == 1
+
+
+def test_dashboard_price_alerts_count_exact_competitor_gaps(
+    client: TestClient, session: Session
+) -> None:
+    """Only exact-competitor products count, in either price direction."""
+    from decimal import Decimal
+
+    from app.models import Product
+
+    login(client)
+    exact = Product(name="یخچال", sku="FRZ-9", price=Decimal(100), stock=Decimal(1))
+    similar = Product(
+        name="مبل",
+        sku="SOF-9",
+        price=Decimal(100),
+        stock=Decimal(1),
+        main_group_name="فرش نگین",
+        pricing_mode="similar_product",
+    )
+    within = Product(name="چای", sku="TEA-9", price=Decimal(100), stock=Decimal(1))
+    session.add_all([exact, similar, within])
+    session.commit()
+
+    # +25% and −20% both alert; the similar-product link and the 5% gap do not.
+    _add_manual_price(client, exact.id, 80)
+    _add_manual_price(client, within.id, 105)
+    # Similar-product rows reject manual prices; give the listing a fetched
+    # price instead so only the pricing-mode rule keeps it out of the alert.
+    created = client.post(
+        f"/api/v1/products/{similar.id}/competitors",
+        json={"store": "digifresh", "url": "https://www.digifarsh.com/product/demo-9/"},
+    )
+    assert created.status_code == 201, created.text
+    from app.models import CompetitorListing
+
+    listing = session.get(CompetitorListing, created.json()["id"])
+    assert listing is not None
+    listing.fetched_price = Decimal(50)
+    listing.fetched_currency = "IRT"
+    listing.fetched_in_stock = True
+    listing.last_success_at = datetime.now(UTC)
+    session.commit()
+
+    body = client.get("/api/v1/dashboard/overview").json()
+    assert body["price_alerts"] == 1
+    assert body["price_alert_percent"] == 10
+
+    # The products list filter mirrors the alert card exactly.
+    filtered = client.get("/api/v1/products", params={"price_alert": True}).json()
+    assert [item["sku"] for item in filtered["items"]] == ["FRZ-9"]
+
+    # Raising the configured cutoff above the biggest gap clears the alert.
+    updated = client.put("/api/v1/settings", json={"competitor_price_alert_percent": 30})
+    assert updated.status_code == 200, updated.text
+    body = client.get("/api/v1/dashboard/overview").json()
+    assert body["price_alerts"] == 0
+    assert body["price_alert_percent"] == 30
+    assert client.get("/api/v1/products", params={"price_alert": True}).json()["total"] == 0
 
 
 def test_dashboard_competitor_gaps_empty(client: TestClient) -> None:

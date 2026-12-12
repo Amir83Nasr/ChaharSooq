@@ -1,4 +1,4 @@
-import { Pin } from "lucide-react"
+import { Pin, Scale } from "lucide-react"
 
 import {
   Select,
@@ -11,6 +11,11 @@ import {
 } from "@workspace/ui/primitives/select"
 import { Button } from "@workspace/ui/primitives/button"
 import { Input } from "@workspace/ui/primitives/input"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@workspace/ui/primitives/tooltip"
 import {
   formatPersianNumber,
   parsePriceFilterInput,
@@ -50,6 +55,8 @@ interface ToolbarProps {
   market: CompetitorMarketFilter
   /** Toggle: show only owner-pinned products. */
   pinned: boolean
+  /** Toggle: show only products in the dashboard competitor price alert. */
+  priceAlert: boolean
   minPrice: string
   maxPrice: string
   hasFilters: boolean
@@ -59,6 +66,7 @@ interface ToolbarProps {
   onStock: (v: StockFilter) => void
   onMarketChange: (v: CompetitorMarketFilter) => void
   onPinnedChange: (v: boolean) => void
+  onPriceAlertChange: (v: boolean) => void
   onMinPrice: (v: string) => void
   onMaxPrice: (v: string) => void
   onClear: () => void
@@ -72,6 +80,7 @@ export function ProductsToolbar(props: ToolbarProps) {
     stock,
     market,
     pinned,
+    priceAlert,
     minPrice,
     maxPrice,
     hasFilters,
@@ -81,6 +90,7 @@ export function ProductsToolbar(props: ToolbarProps) {
     onStock,
     onMarketChange,
     onPinnedChange,
+    onPriceAlertChange,
     onMinPrice,
     onMaxPrice,
     onClear,
@@ -198,6 +208,34 @@ export function ProductsToolbar(props: ToolbarProps) {
       >
         <Pin className="size-4" aria-hidden="true" />
       </Button>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              aria-pressed={priceAlert}
+              aria-label={
+                priceAlert
+                  ? "نمایش فقط کالاهای دارای اختلاف قیمت رقیب"
+                  : "نمایش کالاهای دارای اختلاف قیمت رقیب"
+              }
+              onClick={() => onPriceAlertChange(!priceAlert)}
+              className={cn(
+                priceAlert
+                  ? "border-sky-500/50 bg-sky-500/10 text-sky-600 hover:bg-sky-500/15 dark:text-sky-500"
+                  : "text-muted-foreground"
+              )}
+            >
+              <Scale className="size-4" aria-hidden="true" />
+            </Button>
+          }
+        />
+        <TooltipContent side="top">
+          فقط کالاهایی که اختلاف قیمت‌شان با رقیب به حد هشدار می‌رسد (پیش‌فرض ۱۰٪)
+        </TooltipContent>
+      </Tooltip>
       <div className="relative w-full sm:w-40">
         <Input
           value={minPrice === "" ? "" : formatPersianNumber(minPrice)}

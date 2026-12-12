@@ -87,6 +87,10 @@ def export_products_csv(
     in_stock: bool | None = Query(
         default=None, description="`true` for stock > 0, `false` for zero stock."
     ),
+    price_alert: bool = Query(
+        default=False,
+        description="Only products in the dashboard competitor price alert.",
+    ),
     sort: ProductSort = Query(  # noqa: B008
         default="newest", description="Row order in the file."
     ),
@@ -121,6 +125,7 @@ def export_products_csv(
         min_stock=min_stock,
         max_stock=max_stock,
         in_stock=in_stock,
+        price_alert=price_alert,
     )
     column_ids = [part.strip() for part in columns.split(",")] if columns else None
     try:

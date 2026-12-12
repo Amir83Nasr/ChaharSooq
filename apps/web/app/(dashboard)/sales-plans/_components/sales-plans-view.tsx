@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
 import { ClipboardList, Pencil } from "lucide-react"
 
 import { Badge } from "@workspace/ui/primitives/badge"
@@ -59,6 +60,7 @@ function countLabel(value: number | null): string {
 }
 
 export function SalesPlansView({ canManage }: { canManage: boolean }) {
+  const router = useRouter()
   const [plans, setPlans] = useState<SaleTypeOut[] | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -173,7 +175,22 @@ export function SalesPlansView({ canManage }: { canManage: boolean }) {
         </TableHeader>
         <TableBody>
           {plans.map((plan) => (
-            <TableRow key={plan.id}>
+            <TableRow
+              key={plan.id}
+              tabIndex={0}
+              className="cursor-pointer"
+              onClick={() =>
+                router.push(`/reports/sales?sale_type_id=${plan.id}`)
+              }
+              onKeyDown={(event) => {
+                // A focused edit button handles its own Enter/Space.
+                if (event.target !== event.currentTarget) return
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault()
+                  router.push(`/reports/sales?sale_type_id=${plan.id}`)
+                }
+              }}
+            >
               <TableCell className="font-medium">
                 {toPersianDigits(plan.title)}
               </TableCell>
@@ -189,7 +206,10 @@ export function SalesPlansView({ canManage }: { canManage: boolean }) {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => openEditor(plan)}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      openEditor(plan)
+                    }}
                   >
                     <Pencil className="size-3.5" aria-hidden="true" />
                     ویرایش

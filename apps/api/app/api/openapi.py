@@ -41,6 +41,10 @@ TAGS_METADATA: list[dict[str, Any]] = [
     },
     {"name": "Dashboard", "description": "Aggregated catalog, stock, and competitor metrics."},
     {
+        "name": "Reports",
+        "description": "Sales and purchase invoice reports with product or invoice views.",
+    },
+    {
         "name": "Products",
         "description": "Catalog listing, creation, groups, and inventory summary.",
     },
@@ -52,7 +56,7 @@ TAGS_METADATA: list[dict[str, Any]] = [
     },
     {
         "name": "Exports",
-        "description": "CSV downloads for the catalog and competitor listings.",
+        "description": "CSV downloads for the catalog, competitor listings, and reports.",
     },
     {
         "name": "Integrations",

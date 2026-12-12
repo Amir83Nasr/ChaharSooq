@@ -7,7 +7,7 @@ the UI applies at render time (AGENTS.md §6). Never persist these strings.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
@@ -71,6 +71,14 @@ def format_jalali_datetime(value: datetime | None) -> str:
         f"{jalali.year}{DATE_SEP}{jalali.month:02d}{DATE_SEP}{jalali.day:02d} "
         f"{jalali.hour:02d}:{jalali.minute:02d}"
     )
+
+
+def format_jalali_date(value: date | None) -> str:
+    """ISO machine day in, `۱۴۰۵٫۰۸٫۲۱` out (no time component)."""
+    if value is None:
+        return ""
+    jalali = jdatetime.date.fromgregorian(date=value)
+    return to_persian_digits(f"{jalali.year}{DATE_SEP}{jalali.month:02d}{DATE_SEP}{jalali.day:02d}")
 
 
 def format_bool(value: bool | None) -> str:

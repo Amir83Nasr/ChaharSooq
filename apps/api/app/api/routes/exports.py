@@ -1,8 +1,9 @@
-"""CSV export handlers — filtered catalog and competitor listings."""
+"""CSV export handlers — filtered catalog, competitor listings, and reports."""
 
+from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
@@ -10,12 +11,14 @@ from app.api.dependencies import get_db_readonly, require_user
 from app.api.openapi import CONFLICT, UNAUTHORIZED, VALIDATION_ERROR
 from app.core.top_groups import TopGroup
 from app.models import Admin
+from app.schemas import ReportKind, ReportView
 from app.services import (
     EXPORT_TOO_LARGE_MESSAGE,
     ExportService,
     ExportTooLargeError,
     ProductService,
 )
+from app.services.cardex import CardexRangeError
 
 router = APIRouter(tags=["Exports"], responses={401: UNAUTHORIZED})
 
@@ -138,6 +141,53 @@ def export_products_csv(
         )
     except ExportTooLargeError:
         return _too_large()
+
+
+@router.get(
+    "/exports/reports/{kind}.csv",
+    summary="Export a sales or purchase report as CSV",
+    description=(
+        f"{_EXPORT_DESCRIPTION} The file mirrors the active report filters and "
+        "the selected `view`: `invoice` exports one row per product line, "
+        "`product` exports the aggregated product table."
+    ),
+    responses={422: VALIDATION_ERROR},
+)
+def export_report_csv(
+    kind: ReportKind,
+    period: str = Query(
+        default="30_days",
+        pattern="^(today|3_days|7_days|30_days|custom)$",
+    ),
+    from_date: date | None = Query(  # noqa: B008
+        default=None,
+        description="Inclusive ISO start; required with `period=custom`.",
+    ),
+    to_date: date | None = Query(  # noqa: B008
+        default=None,
+        description="Inclusive ISO end; required with `period=custom`.",
+    ),
+    sale_type_id: int | None = Query(default=None, ge=1),
+    q: str = Query(default="", max_length=200),
+    view: ReportView = Query(default="invoice"),  # noqa: B008
+    _user: Admin = Depends(require_user),  # noqa: B008
+    session: Session = Depends(get_db_readonly),  # noqa: B008
+) -> Response:
+    try:
+        return ExportService(session).report_csv(
+            kind=kind,
+            period=period,
+            from_date=from_date,
+            to_date=to_date,
+            sale_type_id=sale_type_id,
+            q=q,
+            view=view,
+        )
+    except CardexRangeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from None
 
 
 @router.get(

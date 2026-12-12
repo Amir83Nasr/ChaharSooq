@@ -49,6 +49,17 @@ from app.schemas.parsina import (
     ParsinaConnectionOut,
     ProductCardexOut,
 )
+from app.schemas.reports import (
+    ReportAnalysisIn,
+    ReportInvoiceOut,
+    ReportKind,
+    ReportLineOut,
+    ReportOut,
+    ReportProductOut,
+    ReportSaleTypeOut,
+    ReportTotalsOut,
+    ReportView,
+)
 from app.schemas.settings import SettingsOut, SettingsUpdateIn
 from app.schemas.suggested_price import SuggestedPriceFormulaIn, SuggestedPriceFormulaOut
 from app.schemas.users import AssignableRole, UserCreateIn, UserOut, UserRole
@@ -86,6 +97,15 @@ __all__ = [
     "ParsinaConnectionIn",
     "ParsinaConnectionOut",
     "ProductCardexOut",
+    "ReportAnalysisIn",
+    "ReportInvoiceOut",
+    "ReportKind",
+    "ReportLineOut",
+    "ReportOut",
+    "ReportProductOut",
+    "ReportSaleTypeOut",
+    "ReportTotalsOut",
+    "ReportView",
     "ProductIn",
     "ProductOut",
     "ProductPage",

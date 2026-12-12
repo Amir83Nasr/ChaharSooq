@@ -36,6 +36,7 @@ from app.services.products import (
     ProductNotFoundError,
     ProductService,
 )
+from app.services.reports import ReportAnalysisService, ReportService
 from app.services.settings import (
     ALLOWED_PAGE_SIZES,
     COMPETITOR_SYNC_INTERVAL_KEY,
@@ -98,6 +99,8 @@ __all__ = [
     "ProductService",
     "ProductNotFoundError",
     "ProductCardexService",
+    "ReportAnalysisService",
+    "ReportService",
     "SettingsService",
     "SYNC_INTERVAL_KEY",
     "UsernameTakenError",

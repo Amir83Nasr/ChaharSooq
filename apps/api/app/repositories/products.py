@@ -398,6 +398,17 @@ class ProductRepository:
             for external_id, sku, name, group_id, stock_value in rows
         ]
 
+    def report_catalog(self, *, limit: int = 200) -> list[Product]:
+        """Priced active rows for the Development/Staging report simulation."""
+        return list(
+            self._session.execute(
+                select(Product)
+                .where(Product.is_active.is_(True), Product.price > 0)
+                .order_by(Product.id)
+                .limit(limit)
+            ).scalars()
+        )
+
     def competitor_gap_rows(self, *, since: datetime) -> list[CompetitorGapRow]:
         """One row per fresh (product, listing) pair — the service picks
         the best price per product and ranks the gaps."""

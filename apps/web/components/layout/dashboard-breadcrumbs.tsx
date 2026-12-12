@@ -17,6 +17,8 @@ const breadcrumbLabels: Record<string, string> = {
   dashboard: "داشبورد",
   products: "محصولات",
   reports: "گزارش‌ها",
+  sales: "گزارش فروش",
+  purchases: "گزارش خرید",
   settings: "تنظیمات",
   users: "کاربران",
   pricing: "قیمت‌گذاری",

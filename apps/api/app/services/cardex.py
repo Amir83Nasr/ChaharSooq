@@ -135,6 +135,34 @@ def available_periods(*, today: date) -> list[CardexPeriod]:
     ]
 
 
+def select_window(
+    period: str,
+    *,
+    periods: list[CardexPeriod],
+    from_date: date | None,
+    to_date: date | None,
+) -> CardexPeriod:
+    """Resolve a preset key or a validated custom range to one window."""
+    if period == "custom":
+        if from_date is None or to_date is None:
+            raise CardexRangeError("برای بازه دلخواه، تاریخ شروع و پایان را انتخاب کنید.")
+        if from_date > to_date:
+            raise CardexRangeError("تاریخ شروع باید پیش از تاریخ پایان باشد.")
+        if (to_date - from_date).days + 1 > MAX_CUSTOM_RANGE_DAYS:
+            limit = to_persian_digits(str(MAX_CUSTOM_RANGE_DAYS))
+            raise CardexRangeError(f"بازه دلخواه حداکثر {limit} روز است.")
+        return CardexPeriod(
+            key="custom",
+            label="بازه دلخواه",
+            from_date=from_date,
+            to_date=to_date,
+        )
+    window = next((item for item in periods if item.key == period), None)
+    if window is None:
+        raise ValueError("بازه کارتکس نامعتبر است")
+    return window
+
+
 class ProductCardexService:
     def __init__(
         self,
@@ -170,7 +198,7 @@ class ProductCardexService:
 
         today = (datetime.now(UTC) + TEHRAN_OFFSET).date()
         periods = available_periods(today=today)
-        window = self._select_window(
+        window = select_window(
             period,
             periods=periods,
             from_date=from_date,
@@ -247,34 +275,6 @@ class ProductCardexService:
             or (use_fixtures and fixture is not None and (fixture.is_configured or demo_used)),
             pricing_mode=cast("PricingMode | None", product.pricing_mode),
         )
-
-    @staticmethod
-    def _select_window(
-        period: str,
-        *,
-        periods: list[CardexPeriod],
-        from_date: date | None,
-        to_date: date | None,
-    ) -> CardexPeriod:
-        """Resolve a preset key or a validated custom range to one window."""
-        if period == "custom":
-            if from_date is None or to_date is None:
-                raise CardexRangeError("برای بازه دلخواه، تاریخ شروع و پایان را انتخاب کنید.")
-            if from_date > to_date:
-                raise CardexRangeError("تاریخ شروع باید پیش از تاریخ پایان باشد.")
-            if (to_date - from_date).days + 1 > MAX_CUSTOM_RANGE_DAYS:
-                limit = to_persian_digits(str(MAX_CUSTOM_RANGE_DAYS))
-                raise CardexRangeError(f"بازه دلخواه حداکثر {limit} روز است.")
-            return CardexPeriod(
-                key="custom",
-                label="بازه دلخواه",
-                from_date=from_date,
-                to_date=to_date,
-            )
-        window = next((item for item in periods if item.key == period), None)
-        if window is None:
-            raise ValueError("بازه کارتکس نامعتبر است")
-        return window
 
     def _fixture_entries(
         self,

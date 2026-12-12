@@ -8,7 +8,7 @@ documented in AGENTS.md, section 11.
 from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from fastapi.responses import StreamingResponse
@@ -18,6 +18,7 @@ from app.core.csv_export import EXPORT_MAX_ROWS, csv_response
 from app.core.persian_format import (
     format_amount,
     format_bool,
+    format_jalali_date,
     format_jalali_datetime,
     format_percent,
     to_persian_digits,
@@ -32,7 +33,9 @@ from app.repositories import (
     ProductSort,
 )
 from app.schemas.competitor import CompetitorListingOut, CompetitorPriceOut
+from app.schemas.reports import ReportKind, ReportView
 from app.services.competitor import STORE_LABELS, CompetitorService, stores_for_top_group
+from app.services.reports import ReportService
 from app.services.settings import PRODUCT_TABLE_COLUMNS, SettingsService
 
 MARKET_LABELS = {
@@ -62,6 +65,28 @@ LISTING_STATUS_LABELS = {
     "failed": "دریافت ناموفق",
     "manual": "ثبت دستی",
 }
+
+REPORT_INVOICE_HEADERS = (
+    "ردیف",
+    "شماره فاکتور",
+    "تاریخ",
+    "طرف حساب",
+    "نوع فروش",
+    "کالا",
+    "کد کالا",
+    "تعداد",
+    "مبلغ (تومان)",
+)
+
+REPORT_PRODUCT_HEADERS = (
+    "ردیف",
+    "کالا",
+    "کد کالا",
+    "تعداد",
+    "مبلغ (تومان)",
+    "تعداد فاکتور",
+    "سهم مبلغ",
+)
 
 LISTING_HEADERS = (
     "شناسه محصول",
@@ -543,3 +568,65 @@ class ExportService:
             format_jalali_datetime(listing.last_success_at),
             listing.last_error or "",
         ]
+
+    # ── reports ─────────────────────────────────────────────────────────
+
+    def report_csv(
+        self,
+        *,
+        kind: ReportKind,
+        period: str,
+        from_date: date | None,
+        to_date: date | None,
+        sale_type_id: int | None,
+        q: str,
+        view: ReportView,
+    ) -> StreamingResponse:
+        """CSV for the active report filters, in the same view the page shows."""
+        report = ReportService(self._session).get(
+            kind=kind,
+            period=period,
+            from_date=from_date,
+            to_date=to_date,
+            sale_type_id=sale_type_id,
+            q=q,
+            view=view,
+        )
+        filename = _filename(f"report-{kind}")
+        if view == "product":
+            return csv_response(
+                filename,
+                REPORT_PRODUCT_HEADERS,
+                (
+                    (
+                        format_amount(index),
+                        product.name,
+                        product.sku or "",
+                        format_amount(product.quantity),
+                        format_amount(product.amount),
+                        format_amount(product.invoice_count),
+                        f"{format_amount(product.share_percent)}٪",
+                    )
+                    for index, product in enumerate(report.products, start=1)
+                ),
+            )
+
+        def invoice_rows() -> Iterator[Sequence[str]]:
+            index = 0
+            for invoice in report.invoices:
+                # A header whose detail request failed still exports its total.
+                for line in invoice.lines or [None]:
+                    index += 1
+                    yield (
+                        format_amount(index),
+                        format_amount(invoice.number),
+                        format_jalali_date(invoice.date),
+                        invoice.counterparty or "",
+                        to_persian_digits(invoice.sale_type_title or ""),
+                        line.name if line else "—",
+                        (line.sku or "") if line else "",
+                        format_amount(line.quantity) if line else "",
+                        format_amount(line.amount if line else invoice.amount),
+                    )
+
+        return csv_response(filename, REPORT_INVOICE_HEADERS, invoice_rows())

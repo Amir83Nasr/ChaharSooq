@@ -40,6 +40,9 @@ import type {
   ProductPage,
   ProductPinUpdate,
   ProductPriceBoundsUpdate,
+  ReportFilters,
+  ReportKind,
+  ReportOut,
   SaleTypeOut,
   SaleTypeUpdate,
   SettingsOut,
@@ -150,7 +153,7 @@ function toApiError(status: number, body: ApiError | null): ApiRequestError {
 
 // ── AI streaming (SSE over fetch; owner only) ──
 
-type AIStreamHandlers = {
+export type AIStreamHandlers = {
   onDelta: (text: string) => void
   onDone: (done: AIStreamDone) => void
 }
@@ -370,6 +373,20 @@ export const api = {
       signal
     )
   },
+  /** SSE stream of one report's analysis for the active page filters. */
+  streamReportAnalysis(
+    kind: ReportKind,
+    filters: ReportFilters,
+    handlers: AIStreamHandlers,
+    signal?: AbortSignal
+  ) {
+    return streamAIRequest(
+      `/api/v1/ai/reports/${kind}/analysis`,
+      filters,
+      handlers,
+      signal
+    )
+  },
   productAnalysisReport(productId: number) {
     return request<ProductAnalysisReport>(
       `/api/v1/ai/products/${productId}/analysis/report`
@@ -579,6 +596,14 @@ export const api = {
       `/api/v1/dashboard/activity?period=${encodeURIComponent(period)}`
     )
   },
+  /** Sales or purchase report for one window, filter, and view. */
+  report(kind: ReportKind, filters: ReportFilters = {}) {
+    return request<ReportOut>(`/api/v1/reports/${kind}${reportQuery(filters)}`)
+  },
+  /** CSV download URL — pass to `downloadFile`; never to `request`. */
+  reportExportUrl(kind: ReportKind, filters: ReportFilters = {}) {
+    return `/api/v1/exports/reports/${kind}.csv${reportQuery(filters)}`
+  },
   productGroups() {
     return request<string[]>("/api/v1/products/groups")
   },
@@ -648,4 +673,20 @@ export const api = {
 /** Shared cancellable GET — both sync pollers pass their unmount signal here. */
 function statusRequest<T>(path: string, signal: AbortSignal): Promise<T> {
   return request<T>(path, { signal })
+}
+
+/** Report filters → the shared query string for the page and CSV export. */
+function reportQuery(filters: ReportFilters): string {
+  const params = new URLSearchParams({ period: filters.period ?? "30_days" })
+  if (filters.period === "custom" && filters.from_date && filters.to_date) {
+    params.set("from_date", filters.from_date)
+    params.set("to_date", filters.to_date)
+  }
+  if (filters.sale_type_id !== undefined) {
+    params.set("sale_type_id", String(filters.sale_type_id))
+  }
+  const q = filters.q?.trim()
+  if (q) params.set("q", q)
+  if (filters.view) params.set("view", filters.view)
+  return `?${params.toString()}`
 }

@@ -67,7 +67,7 @@ const NAV: NavGroup[] = [
   },
   {
     group: "گزارش‌گیری",
-    items: [{ label: "گزارش‌ها", icon: ChartColumn }],
+    items: [{ href: "/reports", label: "گزارش‌ها", icon: ChartColumn }],
   },
   {
     group: "سیستم",

@@ -426,6 +426,155 @@
         }
       }
     },
+    "/api/v1/ai/dashboard/analysis": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Stream a daily AI analysis of the dashboard",
+        "description": "Builds a bounded, privacy-safe context from the dashboard aggregates (catalog counters, 7-day sale/purchase activity, category shares, and the largest fresh competitor price gaps) and streams the model analysis as Server-Sent Events. The client sends no prompt and cannot inject context. Owner and admin only.",
+        "operationId": "stream_dashboard_analysis",
+        "responses": {
+          "200": {
+            "description": "SSE stream of delta/done/error events.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, or invalid session cookie (`unauthorized`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but the account role is not allowed to perform this action (`forbidden`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The requested integration is not configured or temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ai/reports/{kind}/analysis": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Stream an AI analysis of a sales or purchase report",
+        "description": "Builds a bounded context from the filtered report (totals, sale-type split, and the top products) and streams the model analysis as Server-Sent Events. The client sends only the page filters, never a prompt or data. Owner and admin only.",
+        "operationId": "stream_report_analysis",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "sale",
+                "purchase"
+              ],
+              "type": "string",
+              "title": "Kind"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportAnalysisIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "SSE stream of delta/done/error events.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, or invalid session cookie (`unauthorized`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but the account role is not allowed to perform this action (`forbidden`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation failed (`validation_error`); `details` maps field paths to Persian messages.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The requested integration is not configured or temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ai/products/{product_id}/analysis/report": {
       "get": {
         "tags": [
@@ -1385,6 +1534,73 @@
         ]
       }
     },
+    "/api/v1/dashboard/activity": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Sale/purchase activity",
+        "description": "Sale and purchase totals, a zero-filled daily trend, and the sale share of each catalog section for the selected window. Amounts are integer Toman.",
+        "operationId": "dashboard_activity",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "today",
+                "3_days",
+                "7_days",
+                "30_days"
+              ],
+              "type": "string",
+              "description": "`today`, `3_days`, `7_days`, or `30_days`.",
+              "default": "7_days",
+              "title": "Period"
+            },
+            "description": "`today`, `3_days`, `7_days`, or `30_days`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardActivityOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, or invalid session cookie (`unauthorized`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation failed (`validation_error`); `details` maps field paths to Persian messages.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/dashboard/summary": {
       "get": {
         "tags": [
@@ -1434,6 +1650,159 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DashboardSummaryOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, or invalid session cookie (`unauthorized`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation failed (`validation_error`); `details` maps field paths to Persian messages.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/{kind}": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Sales or purchase invoice report",
+        "description": "Invoice report for one window (presets or a custom range of at most 90 days). `kind=sale` supports `sale_type_id`; `kind=purchase` ignores it. `view=invoice` returns invoice headers with product lines, `view=product` aggregates the same lines per product. Amounts are integer Toman. `partial` is true when the detail scan hit its cap; totals stay header-based. Search matches invoice number, counterparty, sale type, product name, and SKU.",
+        "operationId": "get_report",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "sale",
+                "purchase"
+              ],
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(today|3_days|7_days|30_days|custom)$",
+              "default": "30_days",
+              "title": "Period"
+            }
+          },
+          {
+            "name": "from_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive ISO start; required with `period=custom`.",
+              "title": "From Date"
+            },
+            "description": "Inclusive ISO start; required with `period=custom`."
+          },
+          {
+            "name": "to_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive ISO end; required with `period=custom`.",
+              "title": "To Date"
+            },
+            "description": "Inclusive ISO end; required with `period=custom`."
+          },
+          {
+            "name": "sale_type_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sale Type Id"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "default": "",
+              "title": "Q"
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "invoice",
+                "product"
+              ],
+              "type": "string",
+              "default": "invoice",
+              "title": "View"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportOut"
                 }
               }
             }
@@ -1748,6 +2117,18 @@
               "title": "In Stock"
             },
             "description": "`true` for stock > 0, `false` for zero stock."
+          },
+          {
+            "name": "price_alert",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only exact-competitor products whose fresh competitor price differs by at least the configured alert percentage (same set as the dashboard alert).",
+              "default": false,
+              "title": "Price Alert"
+            },
+            "description": "Only exact-competitor products whose fresh competitor price differs by at least the configured alert percentage (same set as the dashboard alert)."
           },
           {
             "name": "sort",
@@ -2228,7 +2609,7 @@
           "Catalog"
         ],
         "summary": "List sale types",
-        "description": "Parsina sale types (نوع فروش) refreshed by the catalog sync, ordered by id. A product's `sale_type_id` points at one of these rows.",
+        "description": "Parsina sale types (نوع فروش) refreshed by the catalog sync, ordered by id. A product's `sale_type_id` points at one of these rows; each row also carries the sales-plan terms configured in Charsooq.",
         "operationId": "list_sale_types",
         "responses": {
           "200": {
@@ -2261,6 +2642,94 @@
             "SessionCookie": []
           }
         ]
+      }
+    },
+    "/api/v1/sale-types/{sale_type_id}": {
+      "patch": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Update a sales plan",
+        "description": "Sets the local installment terms for one Parsina sale type: prepayment percent, installment count, and whether the plan is active. Omitted fields keep their current value. Admin-only; viewers receive `403`.",
+        "operationId": "update_sale_type",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sale_type_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Sale Type Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaleTypeUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaleTypeOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, or invalid session cookie (`unauthorized`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but the account role is not allowed to perform this action (`forbidden`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested resource does not exist (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation failed (`validation_error`); `details` maps field paths to Persian messages.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/products/{product_id}/competitors": {
@@ -2987,6 +3456,18 @@
             "description": "`true` for stock > 0, `false` for zero stock."
           },
           {
+            "name": "price_alert",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only products in the dashboard competitor price alert.",
+              "default": false,
+              "title": "Price Alert"
+            },
+            "description": "Only products in the dashboard competitor price alert."
+          },
+          {
             "name": "sort",
             "in": "query",
             "required": false,
@@ -3092,6 +3573,157 @@
           },
           "409": {
             "description": "The request conflicts with the current state (`conflict`, or `category_in_use` for categories).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation failed (`validation_error`); `details` maps field paths to Persian messages.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exports/reports/{kind}.csv": {
+      "get": {
+        "tags": [
+          "Exports"
+        ],
+        "summary": "Export a sales or purchase report as CSV",
+        "description": "Streams a UTF-8 CSV (with BOM, comma-separated) for Excel. Headers, digits, and dates are Persian/Jalali, unlike the JSON API. Filters mirror `GET /products`; omit them for a full export. The file is capped at 50,000 rows (`export_too_large` above that). The file mirrors the active report filters and the selected `view`: `invoice` exports one row per product line, `product` exports the aggregated product table.",
+        "operationId": "export_report_csv",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "sale",
+                "purchase"
+              ],
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(today|3_days|7_days|30_days|custom)$",
+              "default": "30_days",
+              "title": "Period"
+            }
+          },
+          {
+            "name": "from_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive ISO start; required with `period=custom`.",
+              "title": "From Date"
+            },
+            "description": "Inclusive ISO start; required with `period=custom`."
+          },
+          {
+            "name": "to_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive ISO end; required with `period=custom`.",
+              "title": "To Date"
+            },
+            "description": "Inclusive ISO end; required with `period=custom`."
+          },
+          {
+            "name": "sale_type_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sale Type Id"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "default": "",
+              "title": "Q"
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "invoice",
+                "product"
+              ],
+              "type": "string",
+              "default": "invoice",
+              "title": "View"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, or invalid session cookie (`unauthorized`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4444,6 +5076,61 @@
           "latency_ms"
         ],
         "title": "AITestOut"
+      },
+      "ActivityCategoryOut": {
+        "properties": {
+          "top_group": {
+            "type": "string",
+            "title": "Top Group",
+            "description": "Catalog section name."
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Amount",
+            "description": "Sale amount in the section, in Toman."
+          },
+          "percent": {
+            "type": "number",
+            "title": "Percent",
+            "description": "Share of total sales, one decimal."
+          }
+        },
+        "type": "object",
+        "required": [
+          "top_group",
+          "amount",
+          "percent"
+        ],
+        "title": "ActivityCategoryOut"
+      },
+      "ActivityPointOut": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "sale": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Sale",
+            "description": "Sale amount that day, in Toman."
+          },
+          "purchase": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Purchase",
+            "description": "Purchase amount that day, in Toman."
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "sale",
+          "purchase"
+        ],
+        "title": "ActivityPointOut"
       },
       "BackupOut": {
         "properties": {
@@ -5845,6 +6532,82 @@
         ],
         "title": "CompetitorSyncStatusOut"
       },
+      "DashboardActivityOut": {
+        "properties": {
+          "period": {
+            "type": "string",
+            "title": "Period"
+          },
+          "from_date": {
+            "type": "string",
+            "format": "date",
+            "title": "From Date"
+          },
+          "to_date": {
+            "type": "string",
+            "format": "date",
+            "title": "To Date"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/CardexPeriod"
+            },
+            "type": "array",
+            "title": "Periods"
+          },
+          "configured": {
+            "type": "boolean",
+            "title": "Configured",
+            "description": "False when no Parsina connection or simulation data is available."
+          },
+          "sale_total": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Sale Total",
+            "description": "Non-cancelled sales in the window, Toman."
+          },
+          "purchase_total": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Purchase Total",
+            "description": "Non-cancelled purchases in the window, Toman."
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityPointOut"
+            },
+            "type": "array",
+            "title": "Series"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityCategoryOut"
+            },
+            "type": "array",
+            "title": "Categories"
+          },
+          "categories_partial": {
+            "type": "boolean",
+            "title": "Categories Partial",
+            "description": "True when the invoice-detail scan hit its cap.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "from_date",
+          "to_date",
+          "periods",
+          "configured",
+          "sale_total",
+          "purchase_total",
+          "series",
+          "categories"
+        ],
+        "title": "DashboardActivityOut",
+        "description": "Sale/purchase totals and daily trend for the dashboard period."
+      },
       "DashboardGroupOut": {
         "properties": {
           "name": {
@@ -5911,6 +6674,18 @@
             "title": "Competitor Coverage",
             "description": "Active products with at least one fresh competitor price."
           },
+          "price_alerts": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Price Alerts",
+            "description": "Exact-competitor products whose fresh competitor price differs by at least `price_alert_percent`."
+          },
+          "price_alert_percent": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Price Alert Percent",
+            "description": "Configured price-alert cutoff, in percent."
+          },
           "appliance_total": {
             "type": "integer",
             "minimum": 0.0,
@@ -5934,6 +6709,8 @@
           "out",
           "stock_value",
           "competitor_coverage",
+          "price_alerts",
+          "price_alert_percent",
           "appliance_total"
         ],
         "title": "DashboardOverviewOut"
@@ -6769,6 +7546,434 @@
           "stock"
         ]
       },
+      "ReportAnalysisIn": {
+        "properties": {
+          "period": {
+            "type": "string",
+            "pattern": "^(today|3_days|7_days|30_days|custom)$",
+            "title": "Period",
+            "default": "30_days"
+          },
+          "from_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Date",
+            "description": "Required when `period=custom`."
+          },
+          "to_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Date",
+            "description": "Required when `period=custom`."
+          },
+          "sale_type_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sale Type Id"
+          },
+          "q": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Q",
+            "default": ""
+          },
+          "view": {
+            "type": "string",
+            "enum": [
+              "invoice",
+              "product"
+            ],
+            "title": "View",
+            "default": "invoice"
+          }
+        },
+        "type": "object",
+        "title": "ReportAnalysisIn",
+        "description": "Filters for a server-built AI analysis of one report page."
+      },
+      "ReportInvoiceOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number",
+            "description": "Parsina invoice number."
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date",
+            "description": "Invoice date, ISO."
+          },
+          "counterparty": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counterparty",
+            "description": "Buyer (sale) or seller (purchase)."
+          },
+          "sale_type_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sale Type Id",
+            "description": "Parsina sale type id."
+          },
+          "sale_type_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sale Type Title",
+            "description": "Sale type title."
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Quantity",
+            "description": "Sum of the line quantities."
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Amount",
+            "description": "Invoice net total in Toman."
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/ReportLineOut"
+            },
+            "type": "array",
+            "title": "Lines",
+            "description": "Invoice lines; empty when the detail request was unavailable."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "quantity",
+          "amount"
+        ],
+        "title": "ReportInvoiceOut",
+        "description": "One invoice header with its product lines."
+      },
+      "ReportLineOut": {
+        "properties": {
+          "good_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Good Id",
+            "description": "Parsina goodId."
+          },
+          "sku": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sku",
+            "description": "Parsina good code."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Product name as recorded on the invoice."
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Quantity",
+            "description": "Line quantity."
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Amount",
+            "description": "Net line amount in Toman."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "quantity",
+          "amount"
+        ],
+        "title": "ReportLineOut",
+        "description": "One product line inside an invoice."
+      },
+      "ReportOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sale",
+              "purchase"
+            ],
+            "title": "Kind"
+          },
+          "view": {
+            "type": "string",
+            "enum": [
+              "invoice",
+              "product"
+            ],
+            "title": "View"
+          },
+          "period": {
+            "type": "string",
+            "title": "Period"
+          },
+          "from_date": {
+            "type": "string",
+            "format": "date",
+            "title": "From Date"
+          },
+          "to_date": {
+            "type": "string",
+            "format": "date",
+            "title": "To Date"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/CardexPeriod"
+            },
+            "type": "array",
+            "title": "Periods"
+          },
+          "configured": {
+            "type": "boolean",
+            "title": "Configured",
+            "description": "False when no Parsina connection or simulation data is available."
+          },
+          "partial": {
+            "type": "boolean",
+            "title": "Partial",
+            "description": "True when the invoice-detail scan hit its cap; totals stay header-based.",
+            "default": false
+          },
+          "sale_types": {
+            "items": {
+              "$ref": "#/components/schemas/ReportSaleTypeOut"
+            },
+            "type": "array",
+            "title": "Sale Types",
+            "description": "Sale types available for filtering (sales only)."
+          },
+          "totals": {
+            "$ref": "#/components/schemas/ReportTotalsOut"
+          },
+          "invoices": {
+            "items": {
+              "$ref": "#/components/schemas/ReportInvoiceOut"
+            },
+            "type": "array",
+            "title": "Invoices",
+            "description": "Filled when `view=invoice`."
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/ReportProductOut"
+            },
+            "type": "array",
+            "title": "Products",
+            "description": "Filled when `view=product`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "view",
+          "period",
+          "from_date",
+          "to_date",
+          "periods",
+          "configured",
+          "totals"
+        ],
+        "title": "ReportOut",
+        "description": "One report page payload for the selected window and filters."
+      },
+      "ReportProductOut": {
+        "properties": {
+          "good_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Good Id",
+            "description": "Parsina goodId."
+          },
+          "sku": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sku",
+            "description": "Parsina good code."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Quantity",
+            "description": "Total quantity sold/purchased."
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Amount",
+            "description": "Total net amount in Toman."
+          },
+          "invoice_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Invoice Count",
+            "description": "Invoices containing this product."
+          },
+          "share_percent": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Share Percent",
+            "description": "Share of the report amount, one decimal."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "quantity",
+          "amount",
+          "invoice_count",
+          "share_percent"
+        ],
+        "title": "ReportProductOut",
+        "description": "One product aggregated across the invoices in the window."
+      },
+      "ReportSaleTypeOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "ReportSaleTypeOut",
+        "description": "A selectable sale type for the sales report filter."
+      },
+      "ReportTotalsOut": {
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Amount",
+            "description": "Invoice net totals in Toman."
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Quantity",
+            "description": "Sum of the scanned line quantities."
+          },
+          "invoice_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Invoice Count"
+          },
+          "product_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Product Count",
+            "description": "Distinct products in the scanned lines."
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "quantity",
+          "invoice_count",
+          "product_count"
+        ],
+        "title": "ReportTotalsOut"
+      },
       "SaleTypeOut": {
         "properties": {
           "id": {
@@ -6789,15 +7994,117 @@
           "title": {
             "type": "string",
             "title": "Title"
+          },
+          "prepayment_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prepayment Percent",
+            "description": "Prepayment as a percent of the invoice; null when unset."
+          },
+          "installment_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installment Count",
+            "description": "Number of installments; null when unset."
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "description": "Whether the plan may be used for new sales."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Admin note shown with the plan; null when empty."
           }
         },
         "type": "object",
         "required": [
           "id",
-          "title"
+          "title",
+          "is_active"
         ],
         "title": "SaleTypeOut",
-        "description": "Parsina sale type (نوع فروش); `id` is the value stored on a product."
+        "description": "Parsina sale type (نوع فروش) — the shop's sales plan.\n\nParsina supplies `id`, `code`, and `title`; the installment settings are\nconfigured locally and survive catalog re-syncs."
+      },
+      "SaleTypeUpdate": {
+        "properties": {
+          "prepayment_percent": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prepayment Percent",
+            "description": "Prepayment as a percent of the invoice."
+          },
+          "installment_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 120.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installment Count",
+            "description": "Number of installments."
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active",
+            "description": "False stops the plan from being offered for new sales."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Admin note; null clears it."
+          }
+        },
+        "type": "object",
+        "title": "SaleTypeUpdate",
+        "description": "Local installment settings for one sale type."
       },
       "SettingsOut": {
         "properties": {
@@ -6820,6 +8127,11 @@
             "type": "integer",
             "title": "Competitor Sync Interval Minutes",
             "description": "Bulk competitor refresh interval."
+          },
+          "competitor_price_alert_percent": {
+            "type": "integer",
+            "title": "Competitor Price Alert Percent",
+            "description": "Dashboard price-alert cutoff: exact-competitor products whose price differs from the fresh competitor price by at least this percentage."
           },
           "suggested_price_formulas": {
             "items": {
@@ -6844,6 +8156,7 @@
           "default_page_size",
           "sync_interval_minutes",
           "competitor_sync_interval_minutes",
+          "competitor_price_alert_percent",
           "suggested_price_formulas",
           "product_table_columns"
         ],
@@ -6913,6 +8226,20 @@
             "title": "Competitor Sync Interval Minutes",
             "description": "Bulk competitor refresh interval, in minutes."
           },
+          "competitor_price_alert_percent": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competitor Price Alert Percent",
+            "description": "Dashboard price-alert cutoff, in percent of the competitor price."
+          },
           "suggested_price_formulas": {
             "anyOf": [
               {
@@ -6948,6 +8275,7 @@
         "title": "SettingsUpdateIn",
         "examples": [
           {
+            "competitor_price_alert_percent": 10,
             "competitor_sync_interval_minutes": 1440,
             "default_page_size": 20,
             "low_stock_threshold": 10,
@@ -7279,6 +8607,10 @@
       "description": "Aggregated catalog, stock, and competitor metrics."
     },
     {
+      "name": "Reports",
+      "description": "Sales and purchase invoice reports with product or invoice views."
+    },
+    {
       "name": "Products",
       "description": "Catalog listing, creation, groups, and inventory summary."
     },
@@ -7296,7 +8628,7 @@
     },
     {
       "name": "Exports",
-      "description": "CSV downloads for the catalog and competitor listings."
+      "description": "CSV downloads for the catalog, competitor listings, and reports."
     },
     {
       "name": "Integrations",

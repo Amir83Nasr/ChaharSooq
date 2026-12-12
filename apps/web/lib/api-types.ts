@@ -363,6 +363,78 @@ export interface ProductCardex {
   pricing_mode: PricingMode | null
 }
 
+export type ReportKind = "sale" | "purchase"
+export type ReportView = "invoice" | "product"
+
+export interface ReportLine {
+  good_id: number | null
+  sku: string | null
+  name: string
+  quantity: number
+  amount: number
+}
+
+export interface ReportInvoice {
+  id: number
+  number: number | null
+  date: string | null
+  counterparty: string | null
+  sale_type_id: number | null
+  sale_type_title: string | null
+  quantity: number
+  amount: number
+  lines: ReportLine[]
+}
+
+export interface ReportProduct {
+  good_id: number | null
+  sku: string | null
+  name: string
+  quantity: number
+  amount: number
+  invoice_count: number
+  share_percent: number
+}
+
+export interface ReportSaleType {
+  id: number
+  title: string
+}
+
+export interface ReportTotals {
+  amount: number
+  quantity: number
+  invoice_count: number
+  product_count: number
+}
+
+/** One sales or purchase invoice report page. */
+export interface ReportOut {
+  kind: ReportKind
+  view: ReportView
+  period: CardexPeriodKey
+  from_date: string
+  to_date: string
+  periods: CardexPeriod[]
+  configured: boolean
+  /** True when the invoice-detail scan hit its cap. */
+  partial: boolean
+  sale_types: ReportSaleType[]
+  totals: ReportTotals
+  invoices: ReportInvoice[]
+  products: ReportProduct[]
+}
+
+/** Filters shared by the report page, export, and AI analysis. */
+export interface ReportFilters {
+  period?: CardexPeriodKey
+  from_date?: string
+  to_date?: string
+  sale_type_id?: number
+  q?: string
+  view?: ReportView
+}
+
 export interface CompetitorSyncStatus {
   running: boolean
   running_since: string | null

@@ -250,6 +250,33 @@ def test_real_parsina_fixture_prices_are_stored_in_toman(session: Session) -> No
     assert Decimal(str(raw["usePrice"])) / 10 == product.use_price
 
 
+_COMMITTED_FIXTURES = Path(__file__).resolve().parents[1] / "app" / "fixtures"
+
+
+def test_committed_fixtures_price_and_sell_digital_products() -> None:
+    """The bundled Staging simulation must not show zero-price, unsold digital rows."""
+    from app.core.top_groups import top_group_of
+
+    catalog = json.loads((_COMMITTED_FIXTURES / "products.json").read_text())["data"]
+    digital = {
+        row["goodId"]
+        for row in catalog
+        if top_group_of(row["mainGroupName"], row["mainGroup"]) == "کالای دیجیتال"
+    }
+    assert digital
+    prices = {
+        row["goodId"]: (row["salePrice"], row["buyPrice"])
+        for row in catalog
+        if row["goodId"] in digital
+    }
+    assert all(sale > 0 and buy > 0 for sale, buy in prices.values())
+
+    for name in ("sale-factor-details.json", "buy-factor-details.json"):
+        invoices = json.loads((_COMMITTED_FIXTURES / name).read_text())["data"]
+        traded = {line["goodid"] for invoice in invoices for line in invoice.get("Details", [])}
+        assert traded & digital, f"{name} has no digital lines"
+
+
 def test_csv_source_missing_or_unreadable_is_handled(tmp_path: Path) -> None:
     assert CsvCommoditySource(tmp_path / "missing.csv").is_configured is False
     bad = tmp_path / "bad.csv"

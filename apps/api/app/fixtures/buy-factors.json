@@ -3,7 +3,7 @@
   "isSuccess": true,
   "statusCode": "Success",
   "message": "عملیات با موفقیت انجام شد",
-  "total": 3,
+  "total": 4,
   "data": [
     {
       "id": 2101,
@@ -85,6 +85,34 @@
       "WareId": 1,
       "ReceiptTypeId": 1,
       "ProjectId": null
+    },
+    {
+      "id": 2104,
+      "Number": 1304,
+      "Date": "1405/08/24",
+      "BuyerId": 7,
+      "BuyerCode": 10007,
+      "BuyerName": "انبار مرکزی",
+      "SaleTerms": "نقدی",
+      "SellerId": 14,
+      "Description": "خرید اقلام دیجیتال",
+      "ReceiptId": 812,
+      "VoucherId": 912,
+      "Reguser": "admin",
+      "RegDate": "1405/08/24 09:15:00",
+      "EditUser": null,
+      "EditDate": null,
+      "IsCancel": false,
+      "NetTotal": 1125940000,
+      "Ezafat": 0,
+      "Kosoorat": 0,
+      "TotalLinearAdditions": 0,
+      "Totallineardiscounts": 0,
+      "SaleTypeId": 1,
+      "WareId": 1,
+      "ReceiptTypeId": 1,
+      "ProjectId": null,
+      "SellerName": "واردات دیجیتال پارس"
     }
   ]
 }

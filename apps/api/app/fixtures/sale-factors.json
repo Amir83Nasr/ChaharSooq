@@ -3,7 +3,7 @@
   "isSuccess": true,
   "statusCode": "Success",
   "message": "عملیات با موفقیت انجام شد",
-  "total": 4,
+  "total": 5,
   "data": [
     {
       "id": 1101,
@@ -132,6 +132,38 @@
       "ConfirmUser": "admin",
       "ConfirmDate": "1405/08/19 09:25:00",
       "TaxID": "FA-2404-1405"
+    },
+    {
+      "id": 1105,
+      "Number": 2405,
+      "Date": "1405/08/23",
+      "BuyerId": 54,
+      "BuyerCode": 10054,
+      "BuyerName": "فروشگاه دیجیتال پارس",
+      "SaleTerms": "نقدی",
+      "SellerId": 7,
+      "Description": "فروش اقلام دیجیتال",
+      "DraftId": 805,
+      "VoucherId": 905,
+      "Reguser": "admin",
+      "RegDate": "1405/08/23 11:05:00",
+      "EditUser": null,
+      "EditDate": null,
+      "IsCancel": false,
+      "NetTotal": 4236680000,
+      "Ezafat": 0,
+      "Kosoorat": 0,
+      "TotalLinearAdditions": 0,
+      "Totallineardiscounts": 0,
+      "SaleTypeId": 1,
+      "WareId": 1,
+      "DraftTypeId": 1,
+      "ProjectId": null,
+      "IsCheckedout": true,
+      "isConfirm": true,
+      "ConfirmUser": "admin",
+      "ConfirmDate": "1405/08/23 11:20:00",
+      "TaxID": "FA-2405-1405"
     }
   ]
 }

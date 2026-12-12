@@ -55,6 +55,14 @@ class CompetitorGapRow(NamedTuple):
     competitor_price: float
 
 
+class ActivityCatalogRow(NamedTuple):
+    external_id: int | None
+    sku: str
+    main_group_name: str | None
+    main_group_id: int | None
+    stock_value: int
+
+
 def effective_competitor_price(since: datetime) -> Case:
     """One fresh competitor price in toman, or NULL.
 
@@ -361,6 +369,33 @@ class ProductRepository:
         ).all()
         return [
             (str(name) if name else None, int(count), int(value)) for name, count, value in rows
+        ]
+
+    def activity_catalog(self) -> list[ActivityCatalogRow]:
+        """Every product's id/SKU, raw group, and stock value.
+
+        Inactive rows stay in the result: invoices from an archived product still
+        belong to its section on the dashboard. Section mapping is the service's
+        job (`top_group_of`); this method only reads columns.
+        """
+        rows = self._session.execute(
+            select(
+                Product.external_id,
+                Product.sku,
+                Product.main_group_name,
+                Product.main_group_id,
+                func.coalesce(Product.stock * Product.price, 0),
+            )
+        ).all()
+        return [
+            ActivityCatalogRow(
+                external_id=int(external_id) if external_id is not None else None,
+                sku=str(sku or ""),
+                main_group_name=str(name) if name else None,
+                main_group_id=int(group_id) if group_id is not None else None,
+                stock_value=int(stock_value or 0),
+            )
+            for external_id, sku, name, group_id, stock_value in rows
         ]
 
     def competitor_gap_rows(self, *, since: datetime) -> list[CompetitorGapRow]:

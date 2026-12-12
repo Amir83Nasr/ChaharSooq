@@ -108,6 +108,20 @@ def _invoice_details(invoice: dict[str, Any]) -> list[dict[str, Any]]:
     return [cast("dict[str, Any]", row) for row in rows if isinstance(row, dict)]
 
 
+# Public aliases for the invoice parsers. Cardex and the dashboard activity
+# service must convert Parsina rial/date values the same way (ADR 003).
+def toman_from_rial(raw: Any) -> int:
+    return _toman(raw)
+
+
+def invoice_date(raw: Any) -> date | None:
+    return _invoice_date(raw)
+
+
+def jalali_date(value: date) -> str:
+    return _jalali(value)
+
+
 def available_periods(*, today: date) -> list[CardexPeriod]:
     """The four selectable windows, with inclusive ISO bounds in Tehran time."""
     return [

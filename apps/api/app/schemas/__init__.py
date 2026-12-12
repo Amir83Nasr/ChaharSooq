@@ -30,9 +30,12 @@ from app.schemas.catalog import (
 )
 from app.schemas.common import ErrorBody, ErrorEnvelope
 from app.schemas.dashboard import (
+    ActivityCategoryOut,
+    ActivityPointOut,
     CatalogBrandOut,
     CatalogSectionOut,
     CompetitorGapOut,
+    DashboardActivityOut,
     DashboardGroupOut,
     DashboardOverviewOut,
     DashboardSummaryOut,
@@ -52,6 +55,8 @@ from app.schemas.users import AssignableRole, UserCreateIn, UserOut, UserRole
 __all__ = [
     "AISettingsIn",
     "AISettingsOut",
+    "ActivityCategoryOut",
+    "ActivityPointOut",
     "ProductAnalysisReportOut",
     "AITestIn",
     "AITestOut",
@@ -67,6 +72,7 @@ __all__ = [
     "CategoryIn",
     "CategoryOut",
     "CompetitorGapOut",
+    "DashboardActivityOut",
     "DashboardGroupOut",
     "DashboardOverviewOut",
     "DashboardSummaryOut",

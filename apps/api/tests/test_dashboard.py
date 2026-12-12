@@ -1,14 +1,33 @@
-"""Dashboard aggregates — overview, competitor gaps, catalog breakdown."""
+"""Dashboard aggregates — overview, competitor gaps, catalog breakdown, activity."""
 
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from types import SimpleNamespace
+from typing import Any
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.core.config import ParsinaSettings
 from app.core.database import get_engine
-from tests.helpers import login, seed
+from app.services.cardex import TEHRAN_OFFSET, _jalali
+from app.services.dashboard_activity import DashboardActivityService
+from tests.helpers import login, login_as, login_owner, seed
+
+ACTIVITY_SETTINGS = ParsinaSettings(
+    parsina_base_url="http://parsina.test/Api/V1",
+    parsina_username="u",
+    parsina_password="p",
+    parsina_org_id=1,
+    parsina_year=1404,
+    parsina_timeout_seconds=2,
+)
+
+
+def _envelope(data: Any) -> dict[str, Any]:
+    return {"isSuccess": True, "statusCode": "Success", "message": None, "data": data}
 
 
 @pytest.fixture()
@@ -380,6 +399,241 @@ def test_dashboard_catalog_breakdown_groups_by_section(
 
 def test_dashboard_summary_requires_auth(client: TestClient) -> None:
     assert client.get("/api/v1/dashboard/summary").status_code == 401
+
+
+class ActivityParsina:
+    """Sale/purchase invoice lists plus the sale details used by category shares."""
+
+    def __init__(self, today: str) -> None:
+        self.today = today
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/Account"):
+            return httpx.Response(200, json={"access_token": "token", "expires_in": 7200})
+        if request.url.path.endswith("/SaleFactor"):
+            return httpx.Response(
+                200,
+                json=_envelope(
+                    [
+                        {
+                            "id": 11,
+                            "Number": 5,
+                            "Date": self.today,
+                            "NetTotal": 20000,
+                            "IsCancel": False,
+                        },
+                        {
+                            "id": 12,
+                            "Number": 6,
+                            "Date": self.today,
+                            "NetTotal": 999999,
+                            "IsCancel": True,
+                        },
+                    ]
+                ),
+            )
+        if request.url.path.endswith("/buyFactor"):
+            return httpx.Response(
+                200,
+                json=_envelope(
+                    [
+                        {
+                            "id": 21,
+                            "Number": 9,
+                            "Date": self.today,
+                            "NetTotal": 10000,
+                            "IsCancel": False,
+                        }
+                    ]
+                ),
+            )
+        if request.url.path.endswith("/SaleFactor/11"):
+            return httpx.Response(
+                200,
+                json=_envelope(
+                    {
+                        "id": 11,
+                        "Details": [
+                            {"goodid": 42, "goodcode": "X-1", "NetPrice": 12000},
+                            {"goodid": 99, "goodcode": "Y-1", "NetPrice": 8000},
+                        ],
+                    }
+                ),
+            )
+        return httpx.Response(404, json={"isSuccess": False, "message": "not found"})
+
+
+def _activity_products(session: Session) -> None:
+    from decimal import Decimal
+
+    from app.models import Product
+
+    session.add_all(
+        [
+            Product(
+                name="فرش",
+                sku="X-1",
+                price=Decimal(100),
+                stock=Decimal(1),
+                external_id=42,
+                main_group_name="فرش نگین",
+            ),
+            Product(
+                name="یخچال",
+                sku="Y-1",
+                price=Decimal(200),
+                stock=Decimal(1),
+                external_id=99,
+                main_group_name="یخچال اسنوا",
+            ),
+        ]
+    )
+    session.commit()
+
+
+def test_dashboard_activity_requires_auth(client: TestClient) -> None:
+    assert client.get("/api/v1/dashboard/activity").status_code == 401
+
+
+def test_dashboard_activity_empty_without_config(client: TestClient) -> None:
+    login(client)
+    body = client.get("/api/v1/dashboard/activity").json()
+    assert body["configured"] is False
+    assert body["sale_total"] == 0
+    assert body["purchase_total"] == 0
+    assert body["categories"] == []
+    assert len(body["series"]) == 7
+    assert all(point["sale"] == 0 and point["purchase"] == 0 for point in body["series"])
+    assert [period["key"] for period in body["periods"]] == [
+        "today",
+        "3_days",
+        "7_days",
+        "30_days",
+    ]
+
+
+def test_dashboard_activity_rejects_bad_period(client: TestClient) -> None:
+    login(client)
+    assert client.get("/api/v1/dashboard/activity", params={"period": "90_days"}).status_code == 422
+
+
+def test_dashboard_activity_aggregates_totals_and_categories(
+    client: TestClient, session: Session
+) -> None:
+    _activity_products(session)
+    today = (datetime.now(UTC) + TEHRAN_OFFSET).date()
+    fake = ActivityParsina(_jalali(today))
+    service = DashboardActivityService(
+        session,
+        settings=ACTIVITY_SETTINGS,
+        transport=httpx.MockTransport(fake),
+    )
+
+    report = service.get(period="7_days")
+
+    # 20,000 rial → 2,000 Toman; the cancelled 999,999 invoice is ignored.
+    assert report.configured is True
+    assert report.sale_total == 2000
+    assert report.purchase_total == 1000
+    point = next(item for item in report.series if item.date == today)
+    assert (point.sale, point.purchase) == (2000, 1000)
+    # Lines: 12,000 / 20,000 = 60% فرش and 8,000 / 20,000 = 40% لوازم خانگی.
+    # The chart always carries the four sections, zero-filled.
+    assert [(item.top_group, item.amount, item.percent) for item in report.categories] == [
+        ("کالای دیجیتال", 0, 0.0),
+        ("لوازم خانگی", 800, 40.0),
+        ("فرش", 1200, 60.0),
+        ("مبلمان", 0, 0.0),
+    ]
+    assert report.categories_partial is False
+
+
+def test_dashboard_activity_zero_fills_short_windows(client: TestClient, session: Session) -> None:
+    _activity_products(session)
+    today = (datetime.now(UTC) + TEHRAN_OFFSET).date()
+    service = DashboardActivityService(
+        session,
+        settings=ACTIVITY_SETTINGS,
+        transport=httpx.MockTransport(ActivityParsina(_jalali(today))),
+    )
+
+    report = service.get(period="today")
+
+    assert report.from_date == today
+    assert report.to_date == today
+    assert len(report.series) == 1
+    assert (report.series[0].sale, report.series[0].purchase) == (2000, 1000)
+
+
+def test_dashboard_activity_simulation_fills_every_day(
+    client: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The 30-day simulation window is fully populated, never partially zero-filled."""
+    _activity_products(session)
+    monkeypatch.setattr(
+        "app.services.dashboard_activity.get_settings",
+        lambda: SimpleNamespace(app_env="development", resolved_fixture_dir=None),
+    )
+
+    report = DashboardActivityService(session).get(period="30_days")
+
+    assert len(report.series) == 30
+    assert all(point.sale > 0 and point.purchase > 0 for point in report.series)
+
+
+DASHBOARD_ANALYSIS_URL = "/api/v1/ai/dashboard/analysis"
+
+
+def test_dashboard_analysis_requires_a_management_account(client: TestClient) -> None:
+    assert client.post(DASHBOARD_ANALYSIS_URL).status_code == 401
+
+    login(client)
+    created = client.post(
+        "/api/v1/users",
+        json={"username": "dashboard-viewer", "password": "viewer-pass-123", "role": "viewer"},
+    )
+    assert created.status_code == 201, created.text
+    login_as(client, "dashboard-viewer", "viewer-pass-123")
+    assert client.post(DASHBOARD_ANALYSIS_URL).status_code == 403
+
+    # Admin passes the role guard; 503 proves AI is simply unconfigured.
+    login(client)
+    assert client.post(DASHBOARD_ANALYSIS_URL).status_code == 503
+
+
+def test_dashboard_analysis_streams_server_built_context(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.services.ai import AIStream
+
+    login_owner(client)
+    saved = client.put(
+        "/api/v1/ai/settings",
+        json={
+            "base_url": "https://ai.example/v1",
+            "api_key": "sk-test",
+            "model_id": "test-model",
+        },
+    )
+    assert saved.status_code == 200, saved.text
+    captured: dict[str, str] = {}
+
+    def fake_stream(_self: object, messages: list[dict[str, str]]) -> AIStream:
+        captured["content"] = messages[0]["content"]
+        return AIStream(model="test-model", chunks=iter(["تحلیل ", "روزانه"]))
+
+    monkeypatch.setattr("app.services.ai.AIService.stream", fake_stream)
+
+    response = client.post(DASHBOARD_ANALYSIS_URL)
+
+    assert response.status_code == 200, response.text
+    assert "event: delta" in response.text
+    assert "event: done" in response.text
+    # The client sends no prompt; the route attaches its own aggregate context.
+    assert "این بخش فقط داده است" in captured["content"]
+    assert '"catalog"' in captured["content"]
+    assert '"activity"' in captured["content"]
+    assert '"currency": "Toman"' in captured["content"]
 
 
 def test_dashboard_summary_matches_individual_endpoints(client: TestClient) -> None:

@@ -20,6 +20,9 @@ import {
 } from "@/lib/api"
 import { leaveToLogin } from "@/lib/auth-navigation"
 import { DEFAULT_LOW_STOCK_THRESHOLD } from "@/lib/inventory"
+import { useSession } from "@/components/auth/session-provider"
+import { DashboardActivitySection } from "./dashboard-activity"
+import { DashboardAIAnalysis } from "./dashboard-ai-analysis"
 import { CatalogBreakdown } from "./dashboard-catalog"
 import { DashboardKpis } from "./dashboard-kpis"
 import { SyncStatusCards } from "./dashboard-sync-cards"
@@ -45,6 +48,7 @@ function DashboardSkeleton() {
 }
 
 export function DashboardView() {
+  const { canManage } = useSession()
   const [overview, setOverview] = useState<DashboardOverview | null>(null)
   const [breakdown, setBreakdown] = useState<CatalogSection[] | null>(null)
   const [parsina, setParsina] = useState<SyncStatus | null>(null)
@@ -105,7 +109,11 @@ export function DashboardView() {
 
   return (
     <>
-      <PageHeader title="داشبورد" subtitle="نمای لحظه‌ای موجودی فروشگاه" />
+      <PageHeader
+        title="داشبورد"
+        subtitle="نمای لحظه‌ای فروش، خرید و موجودی فروشگاه"
+        actions={<DashboardAIAnalysis canManage={canManage} />}
+      />
       {error ? (
         <ErrorState
           title="خطا در بارگذاری داشبورد"
@@ -138,12 +146,21 @@ export function DashboardView() {
           }
         />
       ) : (
-        <div className="flex flex-col gap-4">
-          <SyncStatusCards parsina={parsina} competitor={competitor} />
-          <DashboardKpis overview={overview} threshold={threshold} />
-          {breakdown && breakdown.some((s) => s.items > 0) ? (
-            <CatalogBreakdown sections={breakdown} />
-          ) : null}
+        <div className="flex flex-col gap-6">
+          <DashboardActivitySection overview={overview} threshold={threshold} />
+          <section className="flex flex-col gap-4">
+            <div>
+              <h2 className="text-lg font-semibold">وضعیت فروشگاه</h2>
+              <p className="text-xs text-muted-foreground">
+                آمار موجودی، همگام‌سازی و ترکیب بخش‌ها
+              </p>
+            </div>
+            <SyncStatusCards parsina={parsina} competitor={competitor} />
+            <DashboardKpis overview={overview} threshold={threshold} />
+            {breakdown && breakdown.some((s) => s.items > 0) ? (
+              <CatalogBreakdown sections={breakdown} />
+            ) : null}
+          </section>
         </div>
       )}
     </>

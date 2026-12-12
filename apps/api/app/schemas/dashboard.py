@@ -1,6 +1,10 @@
 """Dashboard boundary schemas — machine-readable in/out only."""
 
+from datetime import date
+
 from pydantic import BaseModel, Field
+
+from app.schemas.parsina import CardexPeriod
 
 
 class DashboardGroupOut(BaseModel):
@@ -70,6 +74,38 @@ class CatalogBrandOut(BaseModel):
     brand: str
     count: int = Field(ge=0)
     stock_value: int = Field(ge=0, description="Sum of price × stock, in Toman.")
+
+
+class ActivityPointOut(BaseModel):
+    date: date
+    sale: int = Field(ge=0, description="Sale amount that day, in Toman.")
+    purchase: int = Field(ge=0, description="Purchase amount that day, in Toman.")
+
+
+class ActivityCategoryOut(BaseModel):
+    top_group: str = Field(description="Catalog section name.")
+    amount: int = Field(ge=0, description="Sale amount in the section, in Toman.")
+    percent: float = Field(description="Share of total sales, one decimal.")
+
+
+class DashboardActivityOut(BaseModel):
+    """Sale/purchase totals and daily trend for the dashboard period."""
+
+    period: str
+    from_date: date
+    to_date: date
+    periods: list[CardexPeriod]
+    configured: bool = Field(
+        description="False when no Parsina connection or simulation data is available."
+    )
+    sale_total: int = Field(ge=0, description="Non-cancelled sales in the window, Toman.")
+    purchase_total: int = Field(ge=0, description="Non-cancelled purchases in the window, Toman.")
+    series: list[ActivityPointOut]
+    categories: list[ActivityCategoryOut]
+    categories_partial: bool = Field(
+        default=False,
+        description="True when the invoice-detail scan hit its cap.",
+    )
 
 
 class CatalogSectionOut(BaseModel):

@@ -28,6 +28,7 @@ import type {
   CompetitorListing,
   CompetitorStore,
   CompetitorSyncStatus,
+  DashboardActivity,
   DashboardOverview,
   DashboardSummary,
   InventorySummary,
@@ -356,6 +357,18 @@ export const api = {
       signal
     )
   },
+  /**
+   * SSE stream of the dashboard's daily analysis. Context and prompt are built
+   * server-side; the client sends an empty body.
+   */
+  streamDashboardAnalysis(handlers: AIStreamHandlers, signal?: AbortSignal) {
+    return streamAIRequest(
+      "/api/v1/ai/dashboard/analysis",
+      {},
+      handlers,
+      signal
+    )
+  },
   productAnalysisReport(productId: number) {
     return request<ProductAnalysisReport>(
       `/api/v1/ai/products/${productId}/analysis/report`
@@ -552,6 +565,12 @@ export const api = {
   },
   dashboardCatalogBreakdown() {
     return request<CatalogSection[]>("/api/v1/dashboard/catalog-breakdown")
+  },
+  /** Sale/purchase totals, daily trend, and category shares for one window. */
+  dashboardActivity(period: CardexPeriodKey) {
+    return request<DashboardActivity>(
+      `/api/v1/dashboard/activity?period=${encodeURIComponent(period)}`
+    )
   },
   productGroups() {
     return request<string[]>("/api/v1/products/groups")

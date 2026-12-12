@@ -195,6 +195,34 @@ export interface DashboardSummary {
   catalog: CatalogSection[]
 }
 
+export interface ActivityPoint {
+  date: string
+  /** Sale amount that day, in Toman. */
+  sale: number
+  /** Purchase amount that day, in Toman. */
+  purchase: number
+}
+
+export interface ActivityCategory {
+  top_group: string
+  amount: number
+  percent: number
+}
+
+/** Sale/purchase activity for the dashboard period. */
+export interface DashboardActivity {
+  period: CardexPeriodKey
+  from_date: string
+  to_date: string
+  periods: CardexPeriod[]
+  configured: boolean
+  sale_total: number
+  purchase_total: number
+  series: ActivityPoint[]
+  categories: ActivityCategory[]
+  categories_partial: boolean
+}
+
 export interface SyncStatus {
   configured: boolean
   /** Live Parsina API, dev-database simulation, or local CSV fixture. */

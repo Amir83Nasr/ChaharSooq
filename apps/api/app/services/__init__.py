@@ -18,6 +18,8 @@ from app.services.backups import (
 from app.services.cardex import CardexProductNotFoundError, ProductCardexService
 from app.services.catalog import CategoryService, SaleTypeService
 from app.services.dashboard import DashboardService
+from app.services.dashboard_activity import DashboardActivityService
+from app.services.dashboard_analysis import DashboardAnalysisService
 from app.services.exports import (
     EXPORT_TOO_LARGE_MESSAGE,
     ExportService,
@@ -82,6 +84,8 @@ __all__ = [
     "CategoryService",
     "SaleTypeService",
     "DashboardService",
+    "DashboardActivityService",
+    "DashboardAnalysisService",
     "EXPORT_TOO_LARGE_MESSAGE",
     "ExportService",
     "ExportTooLargeError",

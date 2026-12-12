@@ -1,5 +1,7 @@
 """Dashboard handler — aggregate reads for the dashboard page."""
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
@@ -9,12 +11,15 @@ from app.models import Admin
 from app.schemas import (
     CatalogSectionOut,
     CompetitorGapOut,
+    DashboardActivityOut,
     DashboardOverviewOut,
     DashboardSummaryOut,
 )
-from app.services import DashboardService
+from app.services import DashboardActivityService, DashboardService
 
 router = APIRouter(tags=["Dashboard"], responses={401: UNAUTHORIZED})
+
+ActivityPeriod = Literal["today", "3_days", "7_days", "30_days"]
 
 
 @router.get(
@@ -67,6 +72,26 @@ def dashboard_catalog_breakdown(
     session: Session = Depends(get_db_readonly),  # noqa: B008
 ) -> list[CatalogSectionOut]:
     return DashboardService(session).catalog_breakdown()
+
+
+@router.get(
+    "/dashboard/activity",
+    response_model=DashboardActivityOut,
+    summary="Sale/purchase activity",
+    description=(
+        "Sale and purchase totals, a zero-filled daily trend, and the sale share "
+        "of each catalog section for the selected window. Amounts are integer Toman."
+    ),
+    responses={422: VALIDATION_ERROR},
+)
+def dashboard_activity(
+    period: ActivityPeriod = Query(  # noqa: B008
+        default="7_days", description="`today`, `3_days`, `7_days`, or `30_days`."
+    ),
+    _user: Admin = Depends(require_user),  # noqa: B008
+    session: Session = Depends(get_db_readonly),  # noqa: B008
+) -> DashboardActivityOut:
+    return DashboardActivityService(session).get(period=period)
 
 
 @router.get(

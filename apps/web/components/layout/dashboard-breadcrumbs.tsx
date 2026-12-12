@@ -20,6 +20,7 @@ const breadcrumbLabels: Record<string, string> = {
   settings: "تنظیمات",
   users: "کاربران",
   pricing: "قیمت‌گذاری",
+  "sales-plans": "پلن‌های فروش",
   sync: "همگام‌سازی",
   inventory: "انبار",
   backup: "پشتیبان‌گیری",

@@ -3,13 +3,13 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
+  ChartColumn,
+  ClipboardList,
   Database,
   LayoutDashboard,
   Package,
   Settings,
   Sigma,
-  Sparkles,
-  Store,
   UsersRound,
   X,
   type LucideIcon,
@@ -34,24 +34,13 @@ import { useSession } from "@/components/auth/session-provider"
 import { prefetchProducts } from "@/lib/products-store"
 import { isOwner } from "@/lib/session"
 
-type NavLinkItem = {
-  kind: "link"
-  href: string
+type NavItem = {
   label: string
   icon: LucideIcon
-  soon?: boolean
+  // Omitted until the module has a route; rendered as a "coming soon" entry.
+  href?: string
   ownerOnly?: boolean
 }
-
-// Disabled entry: shown for orientation; implementation is planned.
-type NavInfoItem = {
-  kind: "info"
-  label: string
-  icon: LucideIcon
-  tag: string
-}
-
-type NavItem = NavLinkItem | NavInfoItem
 
 type NavGroup = {
   group: string
@@ -62,56 +51,40 @@ const NAV: NavGroup[] = [
   {
     group: "اصلی",
     items: [
-      { kind: "link", href: "/products", label: "محصولات", icon: Package },
       {
-        kind: "link",
         href: "/dashboard",
         label: "داشبورد",
         icon: LayoutDashboard,
       },
+      { href: "/products", label: "محصولات", icon: Package },
     ],
   },
   {
-    group: "فروشگاه‌ها",
+    group: "فروش",
     items: [
-      {
-        kind: "info",
-        label: "اتصال فروشگاه‌ها",
-        icon: Store,
-        tag: "به‌زودی",
-      },
+      { href: "/sales-plans", label: "پلن‌های فروش", icon: ClipboardList },
     ],
   },
   {
-    group: "هوش مصنوعی",
-    items: [
-      {
-        kind: "link",
-        href: "/ai-assistant",
-        label: "دستیار هوشمند",
-        icon: Sparkles,
-        soon: true,
-      },
-    ],
+    group: "گزارش‌گیری",
+    items: [{ label: "گزارش‌ها", icon: ChartColumn }],
   },
   {
     group: "سیستم",
     items: [
-      { kind: "link", href: "/settings", label: "تنظیمات", icon: Settings },
+      { href: "/settings", label: "تنظیمات", icon: Settings },
       {
-        kind: "link",
         href: "/pricing",
         label: "قیمت‌گذاری",
         icon: Sigma,
       },
       {
-        kind: "link",
         href: "/backup",
         label: "پشتیبان‌گیری",
         icon: Database,
         ownerOnly: true,
       },
-      { kind: "link", href: "/users", label: "کاربران", icon: UsersRound },
+      { href: "/users", label: "کاربران", icon: UsersRound },
     ],
   },
 ]
@@ -120,44 +93,6 @@ function isLinkActive(href: string, pathname: string) {
   return href === "/dashboard"
     ? pathname === href
     : pathname === href || pathname.startsWith(`${href}/`)
-}
-
-// Shared presentation for entries that are visible but not yet implemented.
-function DisabledNavItem({
-  icon: Icon,
-  label,
-  tag,
-}: {
-  icon: LucideIcon
-  label: string
-  tag: string
-}) {
-  return (
-    <SidebarMenuItem aria-hidden={false}>
-      <div className="relative">
-        <SidebarMenuButton
-          render={
-            <span
-              aria-disabled="true"
-              tabIndex={-1}
-              aria-label={`${label} — ${tag}`}
-              className="opacity-60"
-            >
-              <Icon className="sidebar-collapse-icon" />
-              <span className="sidebar-collapse-label">{label}</span>
-            </span>
-          }
-          tooltip={`${label} — ${tag}`}
-        />
-        <Badge
-          variant="secondary"
-          className="sidebar-collapse-fade absolute inset-e-2 top-1/2 h-5 -translate-y-1/2 px-1.5 text-[10px]"
-        >
-          {tag}
-        </Badge>
-      </div>
-    </SidebarMenuItem>
-  )
 }
 
 export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
@@ -169,9 +104,7 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
   const nav = (canManage ? NAV : NAV.filter((group) => group.group !== "سیستم"))
     .map((group) => ({
       ...group,
-      items: group.items.filter(
-        (item) => !("ownerOnly" in item && item.ownerOnly) || isOwner(role)
-      ),
+      items: group.items.filter((item) => !item.ownerOnly || isOwner(role)),
     }))
     .filter((group) => group.items.length > 0)
 
@@ -240,21 +173,7 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
             <SidebarGroupLabel>{entry.group}</SidebarGroupLabel>
             <SidebarMenu>
               {entry.items.map((item) =>
-                item.kind === "info" ? (
-                  <DisabledNavItem
-                    key={item.label}
-                    icon={item.icon}
-                    label={item.label}
-                    tag={item.tag}
-                  />
-                ) : item.soon ? (
-                  <DisabledNavItem
-                    key={item.href}
-                    icon={item.icon}
-                    label={item.label}
-                    tag="به‌زودی"
-                  />
-                ) : (
+                item.href ? (
                   <SidebarMenuItem key={item.href}>
                     <SidebarMenuButton
                       render={
@@ -280,6 +199,33 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
                       tooltip={item.label}
                       isActive={isLinkActive(item.href, pathname)}
                     />
+                  </SidebarMenuItem>
+                ) : (
+                  <SidebarMenuItem key={item.label}>
+                    <div className="relative">
+                      <SidebarMenuButton
+                        render={
+                          <span
+                            aria-disabled="true"
+                            tabIndex={-1}
+                            aria-label={`${item.label} — به‌زودی`}
+                            className="opacity-60"
+                          >
+                            <item.icon className="sidebar-collapse-icon" />
+                            <span className="sidebar-collapse-label">
+                              {item.label}
+                            </span>
+                          </span>
+                        }
+                        tooltip={`${item.label} — به‌زودی`}
+                      />
+                      <Badge
+                        variant="secondary"
+                        className="sidebar-collapse-fade absolute inset-e-2 top-1/2 h-5 -translate-y-1/2 px-1.5 text-[10px]"
+                      >
+                        به‌زودی
+                      </Badge>
+                    </div>
                   </SidebarMenuItem>
                 )
               )}

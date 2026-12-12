@@ -36,7 +36,7 @@ export function LoginForm() {
       await api.login(username.trim(), password)
       // Full reload (not router.push): picks up the fresh HttpOnly session
       // cookie server-side; push+refresh races and can leave user on /login.
-      window.location.assign("/products")
+      window.location.assign("/dashboard")
     } catch (err) {
       if (
         err instanceof ApiRequestError &&

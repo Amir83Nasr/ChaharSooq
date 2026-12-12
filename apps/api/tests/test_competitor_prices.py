@@ -496,6 +496,33 @@ def test_sofa_variable_product_uses_default_variation_regular_price() -> None:
     assert prices._parse_sofa(page) == FetchedPrice(Decimal("576100000"), "IRT", True)
 
 
+def test_sofa_fetch_reads_past_the_head_for_variation_prices(monkeypatch: MonkeyPatch) -> None:
+    """The variation payload sits in the body; a head-only early exit misses it."""
+    _stub_settings(monkeypatch)
+    prices._page_cache.clear()
+    prices._host_blocked_until.clear()
+    prices._host_last_request.clear()
+    monkeypatch.setattr(prices, "_robots_allows", lambda _url, **_kwargs: None)
+    page = _page("402400000", "IRR", "InStock")[: -len("</html>")]
+    page += (
+        "<script>window.sofacatProductData = "
+        '{"variations":[{"price":"576,100,000","sale_price":"402,400,000",'
+        '"is_on_sale":true,"stock":"in_stock","is_default":true}]};</script></html>'
+    )
+    seen: dict[str, Any] = {}
+
+    def fake_request(url: str, **kwargs: Any) -> tuple[int, str, str]:
+        seen.update(kwargs)
+        return 200, page, url
+
+    monkeypatch.setattr(prices, "_request", fake_request)
+    result = prices.fetch_competitor_price(
+        "sofa", "https://sofamobl.com/product/mbl-klasyk-mdl-ampryal-asl-10-nfrh/"
+    )
+    assert seen["early_exit"] is False
+    assert result.amount == Decimal("576100000")
+
+
 def _stub_settings(monkeypatch: MonkeyPatch, interval: float = 0.0) -> None:
     monkeypatch.setattr(
         prices,

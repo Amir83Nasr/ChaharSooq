@@ -1024,13 +1024,13 @@ def fetch_competitor_price(store: str, url: str, *, size_hint: str | None = None
                     _log_fetched(store, safe_url, result)
                     return result
         _robots_allows(safe_url, client=client)
-        # DigiFresh's size selector lives in the page body, so the head-only
-        # early exit must be disabled for it.
+        # DigiFresh's size selector and Sofa's variation payload live in the
+        # page body, so the head-only early exit must be disabled for them.
         _, html, _ = _request(
             safe_url,
             acquire_slot=False,
             client=client,
-            early_exit=store != "digifresh",
+            early_exit=store not in {"digifresh", "sofa"},
         )
         if store == "digifresh":
             result = _parse_digifresh(html, size_hint)
